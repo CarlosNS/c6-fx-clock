@@ -2,6 +2,10 @@
 
 ## Sin publicar: Marea (3.0.0)
 
+### Próxima versión
+
+- **El escultor, rehecha entera** al estilo de la cerámica griega de figuras rojas y a resolución completa: un templo enmarcado por una greca, un escultor que talla con mazo y cincel desde un andamio, y la estatua de un atleta vencedor (sacada de fotos de museo de dominio público) que sale de la piedra cada 10 % del objetivo. Al 100 %, la estatua con corona de oro sobre un pedestal, un resplandor rojo y hojas de laurel cayendo, y el escultor agotado contra una columna. Sin textos: el porcentaje, la hora y los pasos.
+
 ### 3.0.0-beta.14 y app 0.9.2 (21/11/2026)
 
 - **App 0.9.2:** las opciones de las esferas nuevas (Dunas, Mariposa, Corriente y Globos) en *Esferas → Opciones*, y el cambio automático con más de 31 esferas.

@@ -36,7 +36,8 @@
 | `src/sys.c`, `src/ui.c`, `src/app_*.c` | Sistema (vistas, gestos, lanzador), estilo Marea Solsticial y apps |
 | `src/usbdisk.c` | Modo USB: la microSD como disco (TinyUSB, `src/idf_component.yml`) |
 | `src/voice.c`, `android/.../Voice.kt`, `VoiceCommands.kt` | Órdenes de voz: el reloj graba (ES7210, `audio.c`) y manda IMA ADPCM; la app usa el reconocedor de Android con `EXTRA_AUDIO_SOURCE` e interpreta la frase |
-| `src/art.c` | Lienzo de pixel art de 137×168 (cada píxel, 2×2 del lienzo ancho) para las esferas dibujadas así: Coloso, Engranajes, Disfruta y El escultor |
+| `src/art.c` | Lienzo de pixel art de 137×168 (cada píxel, 2×2 del lienzo ancho) para las esferas dibujadas así: Coloso, Engranajes y Disfruta |
+| `tools/sculpt/`, `src/fx_sculpt_art.h` | El arte de El escultor (esfera 26): `arte.py` (fondo y escultor en pixel art), `foto.py` (la estatua desde las fotos de museo de `fotos/`) y `to_c.py`, que lo pasa a `fx_sculpt_art.h`. Vuelve a lanzarlos si cambias el arte |
 | `tools/metal_art.py`, `src/fx_metal_art.h` | Las escenas de Trueno y peluches (esfera 27) pintadas en pixel art: formas suaves con volumen, rampas de tonos, tramado y contornos; el generador escribe imágenes con paleta (RLE) y `fx_metal.c` anima encima. Vuelve a lanzarlo si cambias una escena |
 | `src/fx_custom.c`, `src/webapp/`, `android/.../CustomFaces.kt` | Mis esferas (esfera 28): fondo de la microSD y hora configurable; el editor de la app (`miesferas.js`, solo en la app) y la copia en el móvil. `tools/font_atlas.py` genera `src/webapp/fuentes.png/json` con las fuentes del firmware: regenéralo si cambias una fuente |
 | `tools/app_icon.py` | Pinta el icono de la app en pixel art y escribe sus vectores (`ic_launcher_*`, `ic_stat_marea` en `android/.../res/drawable/`) y el favicon de `src/index.html` y `webflasher/index.html`. Vuelve a lanzarlo si cambias el dibujo |

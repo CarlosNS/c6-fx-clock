@@ -237,7 +237,9 @@ En la app (*Esferas → Globos → Opciones*) se elige:
 
 <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx26.png" alt="Esfera El escultor" width="205">
 
-*Número 26* — Tu objetivo de pasos como una escultura: un escultor talla la estatua de un corredor en un bloque de piedra. Hay once escenas, una por cada 10 % del objetivo; la talla baja por el bloque y el escultor trabaja subido al andamio. Al 100 % la estatua brilla en mármol y oro, con rayos y destellos, y el escultor lo celebra. Arriba la hora; abajo los pasos y el porcentaje. El objetivo se cambia en el reloj o en la app.
+*Número 26* — Tu objetivo de pasos como una escultura, al estilo de la cerámica griega de figuras rojas: en un templo enmarcado por una greca, un escultor con su exomis talla con mazo y cincel la estatua de un **atleta vencedor** que se ciñe la corona de olivo, subido a un andamio que baja a medida que avanza. Cada 10 % del objetivo la figura sale un tramo más de la piedra, de arriba abajo, con lo recién tallado todavía áspero; cada golpe suelta esquirlas. Al llegar al 100 % la estatua queda terminada sobre un pedestal, con la corona de oro, un resplandor rojo detrás y hojas de laurel cayendo, y el escultor descansa agotado contra una columna. Arriba, el porcentaje en una cinta y la hora; debajo, una barra con los pasos. El objetivo se cambia en el reloj o en la app.
+
+La escena está en pixel art y la estatua, a resolución completa, sale de fotos de museo de dominio público: el *Atleta Victorioso* del J. Paul Getty Museum, con los pies del *Diadúmeno* del Metropolitan Museum of Art.
 
 ## Mis esferas
 

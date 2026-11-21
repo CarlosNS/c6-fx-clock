@@ -1,53 +1,160 @@
-// "El escultor" (full screen, wide canvas, pixel art on art.c): the daily steps goal as a sculpture. A
-// sculptor carves a runner out of a block of stone; there are 11 scenes, one per 10 % of the goal
-// (0-9 %, 10-19 % ... 90-99 %) with the carving coming down the block and the sculptor up on the
-// scaffold where he works, and at 100 % or more the finished statue in marble and gold, with rays
-// and sparkles, and the sculptor celebrating. The steps and the percentage read below.
+// "El escultor" (full screen, native): the daily steps goal as a sculpture, in the style of Greek red-figure
+// pottery. Inside a temple framed by a Greek key, a sculptor in his work tunic carves a statue out of a block
+// of marble with mallet and chisel, up on a scaffold that comes down as the work does: every 10 % of the goal
+// the figure comes a stretch further out of the stone, from the top down (the fresh cut still rough). At
+// 100 % the statue stands on a pedestal, finished, with a gold olive crown, a red glow behind it and laurel
+// leaves falling, and the sculptor sits worn out against a column. The percentage on a ribbon, the time, and
+// a bar with the steps. No words: nothing to translate.
+//
+// The scene (background, sculptor) is pixel art at half resolution, doubled; the statue is the only thing at
+// the panel's full resolution, from a museum photo (tools/sculpt/: the art, how it is made, the sources).
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "app.h"
-#include "art.h"
 #include "control.h"
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "fx.h"
+#include "fx_sculpt_art.h"
 #include "gfx.h"
 #include "steps.h"
+#include "ui.h"
+#include "ui_fonts.h"
 
-#define BX0 46   // the block of stone
-#define BX1 96
-#define BY0 52
-#define BY1 128
+#define W FW  // native: 410 x 502
+#define H FH
+#define AW SC_BG_W  // the pixel art: 205 x 251, each pixel 2 x 2 on the panel
+#define AH SC_BG_H
+#define SW (SC_ST_W / 2)  // the statue's box in art pixels (64 x 104)
+#define SH (SC_ST_H / 2)
+#define SUELO 226         // the floor, in art pixels
 
-static uint16_t C(uint32_t v) { return rgb565(v >> 16, (v >> 8) & 255, v & 255); }
-
-EXT_RAM_BSS_ATTR static uint8_t s_mask[ART_H][ART_W];  // the runner statue
-static bool s_built;
+static inline uint16_t C(uint32_t v) { return rgb565(v >> 16, (v >> 8) & 255, v & 255); }
 
 typedef struct {
-    float x, y, vx, vy;
-    int life;
-} chip_t;
-static chip_t s_chip[16];
+    float x, y, vx, vy, life;
+} bit_t;
+typedef struct {
+    float x, y, vy, vx, r, vr;
+} leaf_t;
+EXT_RAM_BSS_ATTR static bit_t s_chips[40];
+EXT_RAM_BSS_ATTR static leaf_t s_leaves[14];
+static int s_nchips, s_phase;
+static float s_T, s_cycle, s_wait = 0.5f;
+static uint8_t *s_glow;  // PSRAM: the apotheosis glow, per art pixel (0..255)
+
+static uint32_t hsh(int x, int y) { return ((uint32_t)(x * 73856093) ^ (uint32_t)(y * 19349663)) % 100; }
+static float frand(float a, float b) { return a + (fx_rand() % 10000) * (b - a) / 10000.0f; }
+
+// art-pixel drawing: one art pixel is 2 x 2 on the panel
+static inline void apx(uint16_t *fb, int x, int y, uint16_t c)
+{
+    if ((unsigned)x >= AW || (unsigned)y >= AH) return;
+    uint16_t *p = fb + (y * 2) * W + x * 2;
+    p[0] = p[1] = p[W] = p[W + 1] = c;
+}
+static void arect(uint16_t *fb, int x, int y, int w, int h, uint16_t c)
+{
+    for (int yy = y; yy < y + h; yy++)
+        for (int xx = x; xx < x + w; xx++) apx(fb, xx, yy, c);
+}
+static void sprite(uint16_t *fb, int i, int x, int y)
+{
+    const sc_sprite_t *s = &SC_SPRITES[i];
+    for (int yy = 0; yy < s->h; yy++)
+        for (int xx = 0; xx < s->w; xx++) {
+            uint16_t c = s->px[yy * s->w + xx];
+            if (c) apx(fb, x + xx, y + yy, c);
+        }
+}
+
+static void leaf_new(leaf_t *l)
+{
+    *l = (leaf_t){frand(20, AW - 20), frand(-30, -4), frand(14, 26), frand(-6, 6), frand(0, 6.28f), frand(-3, 3)};
+}
 
 void sculpt_enter(void)
 {
-    art_begin();
-    if (s_built) return;
-    // Draw the runner once on the (cleared) art canvas and keep its shape
-    memset(art, 0, ART_W * ART_H * 2);
-    const float ox = 50, oy = 58;
-    uint16_t on = 0xFFFF;
-    art_disc(ox + 20, oy + 7, 5, on);
-    art_thick(ox + 20, oy + 14, ox + 17, oy + 38, 7, on);                                           // torso
-    art_thick(ox + 19, oy + 17, ox + 28, oy + 25, 4, on), art_thick(ox + 28, oy + 25, ox + 34, oy + 18, 4, on);  // front arm
-    art_thick(ox + 19, oy + 17, ox + 10, oy + 26, 4, on), art_thick(ox + 10, oy + 26, ox + 5, oy + 33, 4, on);   // back arm
-    art_thick(ox + 17, oy + 38, ox + 28, oy + 50, 5, on), art_thick(ox + 28, oy + 50, ox + 26, oy + 66, 5, on);  // front leg
-    art_thick(ox + 17, oy + 38, ox + 9, oy + 52, 5, on), art_thick(ox + 9, oy + 52, ox + 1, oy + 60, 5, on);     // back leg
-    art_thick(ox - 2, oy + 68, ox + 40, oy + 68, 6, on);                                           // its base
-    for (int y = 0; y < ART_H; y++)
-        for (int x = 0; x < ART_W; x++) s_mask[y][x] = art[y * ART_W + x] == on;
-    s_built = true;
+    if (!s_glow) {
+        s_glow = heap_caps_malloc(AW * AH, MALLOC_CAP_SPIRAM);
+        if (s_glow)
+            for (int y = 0; y < AH; y++)
+                for (int x = 0; x < AW; x++) {
+                    float d = sqrtf((float)((x - 88) * (x - 88) + (y - 150) * (y - 150))) / 100;
+                    s_glow[y * AW + x] = d >= 1 ? 0 : (uint8_t)(255 * (1 - d) * (1 - d));
+                }
+    }
+    for (int i = 0; i < 14; i++) leaf_new(&s_leaves[i]);
+    s_nchips = 0;
+}
+
+// The background, doubled, with the glow behind the statue when it is finished
+static void background(uint16_t *fb, bool glow, float pulse)
+{
+    const uint16_t red = rgb565(214, 60, 40);
+    for (int y = 0; y < AH; y++) {
+        uint16_t row[W];
+        const uint16_t *src = SC_BG + y * AW;
+        for (int x = 0; x < AW; x++) {
+            uint16_t c = src[x];
+            if (glow && s_glow) {
+                int g = ((int)(s_glow[y * AW + x] * pulse) + ((x + y) & 1) * 9 + (y & 2) * 2) >> 4;  // dithered: no rings
+                if (g) c = gfx_blend(c, red, g > 12 ? 12 : g);
+            }
+            row[2 * x] = row[2 * x + 1] = c;
+        }
+        memcpy(fb + (2 * y) * W, row, sizeof(row));
+        memcpy(fb + (2 * y + 1) * W, row, sizeof(row));
+    }
+}
+
+// The statue at full resolution: above the carving line the statue; a rough band just above it (the
+// fresh cut); the block's chipped edge at the line; the rough block below
+static void statue(uint16_t *fb, int stx, int sty, int tramo, bool done)
+{
+    const int NW = SC_ST_W, NH = SC_ST_H, line = done ? NH : NH * tramo / 10;
+    const uint16_t *st = done ? SC_ESTATUA_ORO : SC_ESTATUA;
+    const uint8_t *sa = done ? SC_ESTATUA_ORO_A : SC_ESTATUA_A;
+    for (int y = 0; y < NH; y++) {
+        int Y = sty * 2 + y;
+        if ((unsigned)Y >= H) continue;
+        uint16_t *row = fb + Y * W + stx * 2;
+        for (int x = 0; x < NW; x++) {
+            int i = y * NW + x, a = 0;
+            uint16_t c = 0;
+            if (y < line) {
+                if (sa[i]) {
+                    c = st[i], a = sa[i];
+                    if (!done && line - y < 14 && hsh(x >> 1, y >> 1) < 50) c = SC_BLOQUE[i], a = 255;
+                }
+            } else if (y - line < 6 && tramo > 0 && hsh(x >> 1, y >> 1) < 45) {
+                if (sa[i]) c = st[i], a = sa[i];
+            } else {
+                c = SC_BLOQUE[i], a = 255;
+            }
+            if (a >= 240) row[x] = c;
+            else if (a > 16) row[x] = gfx_blend(row[x], c, a >> 4);
+        }
+    }
+}
+
+static void scaffold(uint16_t *fb, int x, int alto)
+{
+    if (alto <= 0) return;
+    const int y = SUELO - alto;
+    const uint16_t d = C(0x6b4a2f), dd = C(0x5a3b25);
+    for (int k = 0; k < 2; k++) {
+        int lx = x + 2 + k * 22;
+        for (int i = 0; i < alto; i++) {
+            apx(fb, (int)(lx - i * 0.12f), y + i, d);
+            apx(fb, (int)(lx + 1 - i * 0.12f), y + i, d);
+            apx(fb, (int)(lx + 3 + i * 0.12f), y + i, dd);
+        }
+    }
+    for (int yy = y + 10; yy < SUELO - 4; yy += 12) arect(fb, x + 1, yy, 26, 1, dd);
+    arect(fb, x - 2, y, 32, 3, C(0x8a5f3c));
+    arect(fb, x - 2, y, 32, 1, C(0xa87a52));
 }
 
 static void thousands(char *b, size_t n, int v)
@@ -58,111 +165,117 @@ static void thousands(char *b, size_t n, int v)
 
 void sculpt_render(uint16_t *fb, uint32_t t, uint32_t dt)
 {
+    (void)t;
     int dx_, dy_;
     app_take_drag(&dx_, &dy_);
-    float ts = t / 1000.0f;
-    int goal = g_app.step_goal > 0 ? g_app.step_goal : 10000, st = steps_today();
-    int pct = (int)((int64_t)st * 100 / goal), k = pct >= 100 ? 10 : pct / 10;
-    bool done = k >= 10;
+    // dt follows the per-face speed: its default, 75 %, is the prototype's pace
+    const float fdt = (dt > 100 ? 100 : dt) / 1000.0f * (1 / 0.75f);
+    s_T += fdt;
+    const int goal = g_app.step_goal > 0 ? g_app.step_goal : 10000, st = steps_today();
+    const int pct = (int)((int64_t)st * 100 / goal), tramo = pct >= 100 ? 10 : pct / 10;
+    const bool done = tramo >= 10;
 
-    static const uint32_t DAY[] = {0x2b2340, 0x4a3550, 0x7a4f55, 0xb0705a, 0xd6996a}, GLORY[] = {0x2a3b7a, 0x4b5fa8, 0x8a8fd0, 0xf0c27a, 0xf7d98f};
-    uint16_t sky[5];
-    for (int i = 0; i < 5; i++) sky[i] = C(done ? GLORY[i] : DAY[i]);
-    art_bands(sky, 5, 0, 140);
-    // the atelier: three arches behind, the floor
-    for (int a = 0; a < 3; a++) {
-        int ax = 8 + a * 46;
-        art_rect(ax, 60, 30, 80, done ? C(0x3a3f73) : C(0x3a2c40));
-        uint16_t open = done ? C(0xf3cf86) : C(0xc88a62);
-        for (int y = -9; y <= 0; y++)
-            for (int x = -9; x <= 9; x++)
-                if (x * x + y * y <= 81) art_px(ax + 15 + x, 78 + y, open);
-        art_rect(ax + 6, 78, 18, 30, open);
+    background(fb, done, 0.75f + 0.25f * sinf(s_T * 1.6f));
+
+    const int cx = done ? 88 : 90, stx = cx - SW / 2, sty = done ? SUELO - 22 - SH : SUELO - 6 - SH;
+    const uint16_t crema = C(0xf1d3b3), piedraM = C(0xcf9a82), piedraO = C(0xa2634f);
+    if (done) {  // the pedestal
+        int x = cx - 34, y = sty + SH;
+        arect(fb, x + 2, y, 64, 4, crema), arect(fb, x + 6, y + 4, 56, 14, piedraM);
+        for (int i = 0; i < 6; i++) arect(fb, x + 10 + i * 9, y + 5, 2, 12, piedraO);
+        arect(fb, x, y + 18, 68, 4, crema), arect(fb, x, y + 22, 68, 1, piedraO);
+    } else {     // a low base under the block
+        arect(fb, cx - 32, SUELO - 6, 64, 6, piedraM), arect(fb, cx - 32, SUELO - 6, 64, 1, crema);
     }
-    for (int y = 138; y < ART_H; y++) art_rect(0, y, ART_W, 1, y < 142 ? C(0x8a7660) : (y % 6 < 3 ? C(0x6e5e4c) : C(0x665646)));
-    // glory rays when it is finished
-    if (done)
-        for (int i = 0; i < 10; i++) {
-            float a = ts * 0.2f + i * 3.14159f / 5;
-            for (int r = 10; r < 140; r++)
-                for (int w = -r / 14; w <= r / 14; w++)
-                    art_tint((int)(70 + cosf(a) * r - sinf(a) * w), (int)(90 + sinf(a) * r + cosf(a) * w), C(0xffe9a8), 3);
+    statue(fb, stx, sty, tramo, done);
+
+    if (!done) {
+        // the chisel sits 43 px above his feet: the scaffold brings it to the carving line
+        int line = sty + SH * tramo / 10, alto = SUELO - (line + 43);
+        alto = alto < 0 ? 0 : alto > 80 ? 80 : alto;
+        scaffold(fb, 126, alto);
+        // the mallet: wound up, coming down, striking (a pause of its own before each blow)
+        s_cycle += fdt;
+        float dur = s_phase == 0 ? s_wait : s_phase == 1 ? 0.07f : 0.22f;
+        if (s_cycle >= dur) {
+            s_cycle = 0;
+            s_phase = (s_phase + 1) % 3;
+            if (s_phase == 2)
+                for (int i = 0; i < 5 && s_nchips < 40; i++)
+                    s_chips[s_nchips++] = (bit_t){stx + SW + 1.0f, SUELO - alto - 43.0f, frand(-10, 30), frand(-50, -15), 1.3f};
+            if (s_phase == 0) s_wait = frand(0.35f, 0.8f);
         }
-    // the plinth
-    art_rect(40, 128, 62, 12, C(0x7d6a5a));
-    art_rect(40, 128, 62, 1, C(0xb39c86));
-    art_rect(44, 140, 54, 2, C(0x4c3f35));
-    // block and statue: above the carving line only the statue is left, rough; finished, it shines
-    int line = BY0 + (BY1 - BY0) * k / 10;
-    for (int y = BY0; y < BY1; y++)
-        for (int x = BX0; x < BX1; x++) {
-            bool s = s_mask[y][x];
-            if (done) {
-                if (s) art_px(x, y, (x + y) % 7 == 0 ? C(0xfff4c2) : x < 70 ? C(0xf3e7d2) : C(0xd8c6aa));
-            } else if (y < line) {
-                if (s) art_px(x, y, (x * 3 + y) % 5 ? C(0xc9bba6) : C(0xa9987f));
-            } else {
-                art_px(x, y, (x * 7 + y * 3) % 11 == 0 ? C(0x5a4e44) : x < 52 ? C(0x9a8a76) : C(0x85776a));
+        sprite(fb, s_phase, stx + SW - 10, SUELO - alto - 78);
+    } else {
+        // worn out against the column: breathing hard, now and then wiping his brow
+        int f = fmodf(s_T, 7) < 1.4f ? 2 : ((int)(s_T / 0.5f) & 1);
+        const int x0 = 121, y0 = SUELO - 54;
+        sprite(fb, 3 + f, x0, y0);
+        float g = fmodf(s_T * 0.9f, 1);
+        apx(fb, x0 + 50, (int)(y0 + 12 + g * 7), rgb565(159, 208, 255));
+        arect(fb, x0 + 2, SUELO - 3, 7, 3, C(0x40221a)), arect(fb, x0 + 8, SUELO - 2, 7, 2, C(0x6b4a2f));
+        // laurel leaves falling, gold
+        const uint16_t oro = C(0xf2b33d), oroC = C(0xffe08a);
+        for (int i = 0; i < 14; i++) {
+            leaf_t *l = &s_leaves[i];
+            l->y += l->vy * fdt;
+            l->x += (l->vx + sinf(s_T * 2 + l->r) * 8) * fdt;
+            l->r += l->vr * fdt;
+            int c = cosf(l->r) > 0 ? 1 : -1;
+            apx(fb, (int)l->x, (int)l->y, oro), apx(fb, (int)l->x + c, (int)l->y - 1, oroC), apx(fb, (int)l->x - c, (int)l->y + 1, oro);
+            if (l->y > AH) leaf_new(l);
+        }
+        // glints on the polished marble
+        for (int k = 0; k < 6; k++) {
+            float tt = fmodf(s_T * 0.7f + k * 0.37f, 1);
+            if (tt >= 0.25f) continue;
+            int gx = stx * 2 + 40 + (k * 29) % 50, gy = sty * 2 + 30 + (k * 41) % 120, al = (int)(16 * sinf(tt / 0.25f * 3.14159f));
+            uint16_t w = rgb565(255, 248, 230);
+            for (int k2 = -3; k2 <= 4; k2++) {
+                if ((unsigned)(gy + k2) < H) fb[(gy + k2) * W + gx] = gfx_blend(fb[(gy + k2) * W + gx], w, al);
+                if ((unsigned)(gx + k2) < W) fb[gy * W + gx + k2] = gfx_blend(fb[gy * W + gx + k2], w, al);
             }
         }
-    if (done) {  // gold along its lit side, and sparkles
-        for (int y = BY0; y < BY1; y++)
-            for (int x = BX0; x < BX1; x++)
-                if (s_mask[y][x] && !s_mask[y][x - 1]) art_px(x, y, C(0xf9b25a));
-        for (int i = 0; i < 6; i++) {
-            float a = ts * 2 + i;
-            int sx = (int)(70 + cosf(a * 1.3f) * 26), sy = (int)(85 + sinf(a) * 30);
-            if (sinf(ts * 6 + i) > 0.3f) art_rect(sx, sy, 1, 3, C(0xffffff)), art_rect(sx - 1, sy + 1, 3, 1, C(0xffffff));
+    }
+    // stone chips: fly off the block, bounce once and lie on the floor a while
+    const uint16_t chip = C(0xe9c3a8);
+    for (int i = 0; i < s_nchips;) {
+        bit_t *b = &s_chips[i];
+        b->vy += 160 * fdt;
+        b->x += b->vx * fdt;
+        b->y += b->vy * fdt;
+        if (b->y > SUELO - 1) b->y = SUELO - 1, b->vx *= 0.5f, b->vy = 0;
+        b->life -= fdt * 0.4f;
+        if (b->life <= 0) {
+            *b = s_chips[--s_nchips];
+            continue;
         }
+        apx(fb, (int)b->x, (int)b->y, chip);
+        i++;
     }
-    // scaffold, and the sculptor at the carving height (on the ground, arms up, when it is finished)
-    int sy = done ? 128 : (line + 6 < 60 ? 60 : line + 6 > 124 ? 124 : line + 6), sx = done ? 112 : 104;
-    if (!done) {  // from the first blow: the carving starts at the top
-        art_rect(101, 50, 2, 80, C(0x6b4a2f));
-        art_rect(113, 50, 2, 80, C(0x6b4a2f));
-        for (int y = 54; y < 128; y += 8) art_rect(101, y, 14, 1, C(0x8a6a45));
-        art_rect(99, sy, 18, 2, C(0x9c7a50));
-    }
-    art_rect(sx + 2, sy - 12, 4, 4, C(0xe8b98f));
-    art_rect(sx + 1, sy - 8, 6, 6, done ? C(0x3f6fb0) : C(0x7a3b3b));
-    art_rect(sx + 1, sy - 2, 2, 2, C(0x3a2a2a));
-    art_rect(sx + 5, sy - 2, 2, 2, C(0x3a2a2a));
-    if (done) {
-        art_rect(sx - 1, sy - 15, 2, 6, C(0xe8b98f));
-        art_rect(sx + 7, sy - 15, 2, 6, C(0xe8b98f));
-    } else {
-        bool up = sinf(ts * 8) > 0;
-        art_rect(sx - 3, sy - (up ? 10 : 7), 5, 2, C(0xe8b98f));  // the arm with the chisel
-        art_rect(sx - 6, sy - (up ? 11 : 7), 3, 2, C(0xc0c0c8));
-        static bool was_up;
-        if (was_up && !up)  // each blow throws a few chips
-            for (int i = 0; i < 16; i++)
-                if (s_chip[i].life <= 0) {
-                    uint32_t h = fx_rand();
-                    s_chip[i] = (chip_t){sx - 8.0f, sy - 7.0f, -0.6f - (h % 100) / 100.0f, -0.8f - (h >> 8) % 100 / 100.0f, 18};
-                    if ((h >> 16) % 3 == 0) break;
-                }
-        was_up = up;
-    }
-    for (int i = 0; i < 16; i++) {
-        chip_t *c = &s_chip[i];
-        if (c->life <= 0) continue;
-        c->x += c->vx, c->y += c->vy, c->vy += 0.12f, c->life--;
-        art_px((int)c->x, (int)c->y, C(0xd8ccb8));
-    }
-    art_blit(fb);
 
-    // The time above, the steps below (full resolution)
-    static uint16_t cream[4], gold[4];
-    if (!cream[0]) {
-        cream[0] = rgb565(255, 252, 240), cream[1] = rgb565(245, 235, 220), cream[2] = rgb565(220, 205, 185), cream[3] = rgb565(190, 172, 150);
-        gold[0] = rgb565(255, 244, 200), gold[1] = rgb565(250, 205, 120), gold[2] = rgb565(232, 160, 70), gold[3] = rgb565(190, 110, 40);
-    }
-    char hhmm[8], n[16], line_s[48];
-    clock_hhmm(hhmm, !g_now.valid || g_now.ms < 500);
-    pix_digits_draw(fb, (WW - pix_digits_width("00:00", 4)) / 2, 14, hhmm, 4, cream, rgb565(26, 16, 34));
-    thousands(n, sizeof(n), st);
-    snprintf(line_s, sizeof(line_s), g_app.lang ? "%s steps  %d %%" : "%s pasos  %d %%", n, pct);
-    ui_text(fb, &ui_m, (WW - ui_width(&ui_m, line_s)) / 2, 292, line_s, done ? gold[1] : cream[1], rgb565(26, 16, 34),
-            FONT_FILL | FONT_OUTLINE);
+    // The words, at full resolution: the percentage on the ribbon, the time, the steps in the bar
+    ui_begin(fb);
+    char buf[32], n1[12], n2[12];
+    snprintf(buf, sizeof(buf), "%d %%", pct > 999 ? 999 : pct);
+    ui_print_c(&ui_jersey, 2, W / 2, 74 - ui_line_h(&ui_jersey, 2) / 2, buf, done ? C(0xffe08a) : crema, false);
+    if (done)  // two little laurel sprigs on the ribbon
+        for (int s = -1; s <= 1; s += 2)
+            for (int i = 0; i < 5; i++) {
+                int x = W / 2 + s * (44 + i * 7), y = 72 + (i > 2 ? i - 2 : 2 - i) * 2;
+                gfx_aa_capsule(fb, x * 16, (y - 3) * 16, (x - s * 2) * 16, (y - 6) * 16, 36, C(0xf2b33d), 16);
+                gfx_aa_capsule(fb, x * 16, (y + 3) * 16, (x - s * 2) * 16, (y + 6) * 16, 36, C(0xf2b33d), 16);
+            }
+    clock_hhmm(buf, true);
+    ui_print_c(&ui_jersey, 5, W / 2, 132 - ui_line_h(&ui_jersey, 5) / 2, buf, crema, false);
+    // the bar: filled to the steps, a light line on top
+    float f = goal ? (float)st / goal : 0;
+    f = f > 1 ? 1 : f;
+    int fw = ((int)(230 * f)) & ~1;
+    uint16_t fill = done ? C(0xc23b28) : C(0xb84a33), hi = rgb565(255, 200, 160);
+    for (int y = 170; y < 188; y++)
+        for (int x = 90; x < 90 + fw; x++) fb[y * W + x] = y < 172 ? gfx_blend(fill, hi, 4) : fill;
+    thousands(n1, sizeof(n1), st), thousands(n2, sizeof(n2), goal);
+    snprintf(buf, sizeof(buf), "%s / %s", n1, n2);
+    ui_print_c(&ui_vt, 1, W / 2, 179 - ui_line_h(&ui_vt, 1) / 2, buf, crema, false);
 }
