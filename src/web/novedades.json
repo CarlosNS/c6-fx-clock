@@ -1,5 +1,26 @@
 [
  {
+  "reloj": "3.0.0-beta.15",
+  "app": "0.9.3",
+  "fecha": "2026-12-03",
+  "es": [
+   "El WiFi ya no está encendido en el día a día: el móvil trae la hora, el tiempo y las actualizaciones, y el reloj gana batería y memoria. Para actualizar sin el móvil: Ajustes → Sistema → Actualizar por WiFi (elige la red y escribe la clave en el reloj)",
+   "Mis esferas se guardan en la memoria del reloj, sin microSD. La app enseña el espacio libre y avisa si una no cabe",
+   "La batería dura más con la pantalla apagada, y carga más suave (200 mA)",
+   "Esfera nueva, Caleidoscopio: piezas de cristal multiplicadas por espejos, que caen al inclinar la muñeca. Y El escultor, rehecha entera",
+   "Bloquear con PWR vuelve a tu esfera. La introducción ofrece actualizar y el idioma se elige por su bandera",
+   "La esfera WiFi se retira"
+  ],
+  "en": [
+   "Wi-Fi is no longer on day to day: the phone brings the time, the weather and the updates, and the watch gains battery and memory. To update without the phone: Settings → System → Update over Wi-Fi (pick the network and type the password on the watch)",
+   "My faces are kept in the watch's own memory, no microSD needed. The app shows the free space and warns when one does not fit",
+   "The battery lasts longer with the screen off, and charges more gently (200 mA)",
+   "New face, Caleidoscopio: pieces of glass multiplied by mirrors, falling as you tip your wrist. And El escultor, remade from scratch",
+   "Locking with PWR goes back to your face. The welcome tour offers to update, and the language is picked by its flag",
+   "The WiFi face is retired"
+  ]
+ },
+ {
   "reloj": "3.0.0-beta.14",
   "app": "0.9.2",
   "fecha": "2026-11-21",

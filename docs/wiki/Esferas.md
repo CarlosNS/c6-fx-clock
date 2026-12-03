@@ -149,6 +149,24 @@ En la app (*Esferas → Corriente → Opciones*) se elige:
 
 <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx27-escenas.png" alt="Las siete escenas de Trueno y peluches" width="100%">
 
+### Caleidoscopio
+
+<img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx33.png" alt="Esfera Caleidoscopio" width="205">
+
+*Número 33* — Un caleidoscopio de verdad: piezas de cristal dentro de un tubo, multiplicadas por espejos sobre el negro puro de la AMOLED. Con **tres espejos** los triángulos cubren la pantalla entera como un mosaico; con **dos**, forman un mandala redondo de 3 a 12 sectores. Las piezas caen hacia donde inclinas la muñeca (acelerómetro) y, con el reloj plano, se asientan despacio solas. Cada minuto tiene su propio mandala: al cambiar, el tubo da media vuelta y las piezas pasan a ser las del minuto siguiente. La hora, en cifras finas (la fuente Outfit), sobre una lente negra suave.
+
+Es interactiva: **arrastrar en círculo** alrededor del centro gira el tubo y las piezas ruedan; **un toque** lo agita.
+
+En la app (*Esferas → Caleidoscopio → Opciones*) se elige:
+
+- **Acabado:** oro (líneas doradas, estilo art déco), cristal (transparente con un borde irisado), nácar, tinta (un solo tono) o joyas (colores oscuros con emplomado de oro). El **tono** se elige para tinta y nácar.
+- **Espejos:** 3 (mosaico) o 2 (mandala), con su **simetría** (3 a 12) y el **reflejo** (espejo o molinillo).
+- **Visor:** pantalla entera o círculo.
+- **Piezas:** esquirlas, cristales, cuentas, aceite o pétalos, y su **cantidad** (pocas, normal o lleno).
+- **Giro del tubo** (parado, lento, medio o rápido) y su **sentido**.
+- **Hora:** grande, pequeña u oculta, y su estilo (lente negra, sencilla o recortada).
+- **Gravedad de la muñeca** y **un mandala por minuto** (si no, las piezas van a la deriva).
+
 ## Naturaleza y espacio
 
 ### Sakura

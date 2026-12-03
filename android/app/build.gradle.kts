@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.carlosns.c6clock"
         minSdk = 29
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.9.2"
+        versionCode = 24
+        versionName = "0.9.3"
     }
 
     signingConfigs {

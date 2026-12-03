@@ -2,7 +2,9 @@
 
 ## Sin publicar: Marea (3.0.0)
 
-### Próxima versión
+### 3.0.0-beta.15 y app 0.9.3 (03/12/2026)
+
+- **App 0.9.3:** el espacio libre de Mis esferas en el reloj (barra, tamaño de cada esfera y aviso si no cabe), la red para actualizar por WiFi en *Ajustes → Móvil y conexión*, las opciones del Caleidoscopio y sin la orden de voz del WiFi.
 
 - **Bloquear con PWR vuelve a la esfera:** al encender la pantalla después, sale tu esfera, aunque estuvieras en una app o un menú (salvo una llamada, una alarma o la introducción).
 - **Adiós al WiFi en el día a día; queda para actualizar sin el móvil.** El móvil ya trae la hora, el tiempo y las actualizaciones por Bluetooth, así que el WiFi del reloj solo gastaba batería y memoria (y su página no pedía contraseña: cualquiera en la misma red podía mandarle órdenes).
@@ -29,6 +31,8 @@
 - **Carga más suave:** el reloj carga la batería a 200 mA en vez de los 400 mA con que viene la placa. La batería es de unos 200 mAh (medidos contando una carga completa), así que eran unos 2C, lo que la calienta y la desgasta antes. La carga completa pasa de unos 55 a unos 75 minutos.
 - **Arreglado:** la orden de consola `battest` podía dejar el cargador de la batería apagado (el reloj enchufado no cargaba): si se cortaba a medias, el AXP2101 conservaba el cargador apagado tras el reinicio, y la siguiente medida lo «restauraba» así. Ahora `battest` lo deja siempre encendido al acabar y el reloj lo enciende al arrancar si lo encuentra apagado.
 - **Arreglado:** la orden de consola `sdinfo` dejaba el botón BOOT leyéndose como pulsado (la pantalla no se apagaba y empezaba la grabación de voz): liberaba el bus de la microSD con `sdmmc_host_deinit()`, que también «restaura» las patas de la ranura 0, sin usar y guardadas a cero, y así la GPIO0 perdía la entrada.
+
+- **Esfera nueva, Caleidoscopio (número 33):** piezas de cristal dentro de un tubo, multiplicadas por espejos sobre negro puro: tres espejos cubren la pantalla de triángulos y dos forman un mandala de 3 a 12 sectores. Las piezas caen hacia donde inclinas la muñeca y cada minuto forma su propio mandala, con media vuelta del tubo al cambiar. La hora, en cifras finas (fuente Outfit, OFL) sobre una lente negra. Arrastrar en círculo gira el tubo y un toque lo agita. En la app se eligen el acabado (oro, cristal, nácar, tinta o joyas), los espejos, el visor, las piezas, el giro y la hora.
 
 - **El escultor, rehecha entera** al estilo de la cerámica griega de figuras rojas y a resolución completa: un templo enmarcado por una greca, un escultor que talla con mazo y cincel desde un andamio, y la estatua de un atleta vencedor (sacada de fotos de museo de dominio público) que sale de la piedra cada 10 % del objetivo. Al 100 %, la estatua con corona de oro sobre un pedestal, un resplandor rojo y hojas de laurel cayendo, y el escultor agotado contra una columna. Sin textos: el porcentaje, la hora y los pasos.
 
