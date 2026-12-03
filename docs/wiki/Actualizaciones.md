@@ -3,8 +3,8 @@ Hay cuatro formas de actualizar el reloj. La normal es la primera.
 | Forma | Cuándo | Necesita |
 |---|---|---|
 | **Desde la app, por Bluetooth** | Siempre que haya versión nueva, en cualquier sitio | La app Marea con internet en el móvil; el reloj desde la 3.0.0-beta.6 |
-| **Por el WiFi del reloj** | Relojes anteriores a la beta.6, o desde el navegador | La red WiFi guardada en el reloj |
-| **Subiendo un archivo** | Versiones de prueba, sin internet | El reloj en tu WiFi y el archivo `marea-ota.bin` |
+| **Desde el reloj, por WiFi** | Sin móvil a mano | Una red WiFi con internet; la guardada o la que elijas en el reloj |
+| **Desde el PC, por Bluetooth** | Versiones de prueba, sin internet | El archivo `marea-ota.bin` y un adaptador Bluetooth |
 | **Por USB** | Primera instalación, recuperación o cambio de particiones | Cable y Chrome/Edge (ver [[Instalación]]) |
 
 ## Desde la app, por Bluetooth
@@ -21,15 +21,21 @@ Si se corta el Bluetooth, cierras la app o la imagen llega mal, el reloj lo desc
 
 **Si hay versión nueva del reloj y de la app a la vez**, la app dice cuál va primero y solo deja pulsar esa: normalmente el reloj, y la app cuando la versión del reloj la necesita (se publica con `tools/release.py --first app`). El otro botón espera con «Después del reloj» o «Primero, la app».
 
-## Por el WiFi del reloj
+## Desde el reloj, por WiFi
 
-Es la forma de los relojes anteriores a la 3.0.0-beta.6, y la que usa la página de control abierta en un navegador. La app la elige sola cuando el reloj no sabe recibir la versión por Bluetooth.
+Para actualizar sin el móvil. Es el único momento en que el reloj usa el WiFi: el resto del tiempo lo tiene apagado.
 
-1. Pulsa **Actualizar a la X** y confirma.
-2. El reloj se reinicia en **modo actualización**, se conecta a tu WiFi y descarga la imagen, con un máximo de 5 minutos.
-3. Comprueba que es de este proyecto, su tamaño y su **SHA-256**, la instala y vuelve **solo** al modo en que estaba. Tarda de 1 a 3 minutos.
+1. En el reloj: **Ajustes → Sistema → Actualizar por WiFi**, y **Seguir**.
+2. El reloj se reinicia en **modo actualización** y se conecta a la red guardada. Si no tiene ninguna, o no la encuentra, enseña las redes de alrededor (con candado las que piden clave y la señal de cada una). Toca la tuya y escribe la clave con el teclado de la pantalla; *Otra red…* sirve para una red oculta. Si la clave está mal, lo dice y te deja corregirla. La red se guarda para la próxima vez.
+3. Mira el manifiesto. Si ya tienes la última versión, lo dice y vuelve a la esfera.
+4. Si hay versión nueva, dice cuál es y cuánto ocupa, y **pregunta** antes de instalarla. Con menos del 30 % de batería pide enchufarlo primero.
+5. Descarga la imagen (máximo 5 minutos), comprueba que es de este proyecto, su tamaño y su **SHA-256**, la instala y vuelve **solo** a la esfera. Tarda de 1 a 3 minutos.
 
-Hace falta tener tu red guardada en *Conexión*.
+Si no tocas nada en 2 minutos, vuelve a la esfera sin hacer nada.
+
+Un reloj nuevo lo ofrece también en la **introducción**, justo después de elegir el idioma: *Buscar* hace todo esto y, al volver (con versión nueva o sin ella), la introducción sigue en los gestos; *Más tarde* lo deja para luego, desde la app o desde los ajustes. La red también se puede guardar desde la app, en *Ajustes → Red para actualizar*.
+
+Los relojes anteriores a la 3.0.0-beta.6 no saben recibir la versión por Bluetooth: con ellos, la app le pide al reloj que se actualice por su WiFi, con la red que tenga guardada.
 
 Las versiones se publican en GitHub Pages: el manifiesto <https://carlosns.github.io/c6-fx-clock/manifest.json> dice cuál es la última, dónde está y su huella. La app también se actualiza desde ese mismo manifiesto (ver [[App Android]]).
 
@@ -41,7 +47,7 @@ Las versiones se publican en GitHub Pages: el manifiesto <https://carlosns.githu
 | Ya tenía la última versión | No había nada que instalar |
 | Se cortó el Bluetooth a mitad | El reloj se alejó o se apagó el Bluetooth del móvil |
 | Cancelada | Se cerró la app durante el envío |
-| No pudo conectarse a su red WiFi | (por WiFi) Red mal guardada, contraseña cambiada o fuera de alcance |
+| No pudo conectarse a su red WiFi | (por WiFi) Red mal guardada, clave cambiada o fuera de alcance |
 | Su red no tenía internet | (por WiFi) Se conectó, pero no llegó a GitHub |
 | No pudo leer la información de la versión | Manifiesto inaccesible o roto |
 | La descarga no era válida | Tamaño o SHA-256 incorrectos: no se instala nada |
@@ -50,11 +56,9 @@ Las versiones se publican en GitHub Pages: el manifiesto <https://carlosns.githu
 
 En todos los casos de error **el reloj sigue con la versión que tenía**.
 
-## Subiendo un archivo (por WiFi)
+## Desde el PC, por Bluetooth
 
-*Avanzado → Actualizar por WiFi (OTA)*: elige `marea-ota.bin` (de las releases o de `webflasher/` si lo compilas tú) y pulsa *Actualizar firmware*. Tarda unos 7 segundos. Solo acepta firmware de este proyecto.
-
-Desde el PC también se puede mandar por Bluetooth con `python tools/ble_ota.py` (ver [[Compilar]]).
+`python tools/ble_ota.py` manda `webflasher/marea-ota.bin` (o la que digas con `--image`, por ejemplo una de las releases) desde el PC por Bluetooth, igual que la app. Solo acepta firmware de este proyecto. Ver [[Compilar y contribuir]].
 
 ## Por qué es seguro
 

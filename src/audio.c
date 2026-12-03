@@ -267,7 +267,9 @@ void audio_init(void)
         return;
     }
     gpio_config_t pa = {.pin_bit_mask = 1ULL << BOARD_PIN_AMP, .mode = GPIO_MODE_OUTPUT};
+    // (after gpio_config below) kept driven in light sleep: a floating enable could switch the amp on
     gpio_config(&pa);
+    gpio_sleep_sel_dis(BOARD_PIN_AMP);
     gpio_set_level(BOARD_PIN_AMP, 0);
 
     i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);

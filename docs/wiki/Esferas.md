@@ -1,10 +1,10 @@
-El reloj trae **29 esferas**, todas dibujadas por código a 30 fps y a pantalla completa, siguiendo las esquinas redondeadas de la pantalla. Además, con la app del móvil puedes hacer **las tuyas** con una foto o un GIF: ver [Mis esferas](#mis-esferas).
+El reloj trae **28 esferas**, todas dibujadas por código a 30 fps y a pantalla completa, siguiendo las esquinas redondeadas de la pantalla. Además, con la app del móvil puedes hacer **las tuyas** con una foto o un GIF: ver [Mis esferas](#mis-esferas).
 
 - Se cambian **deslizando** a izquierda o derecha, con una **pulsación corta de BOOT** (las dos siguen el orden del selector: por grupos y al final todas las de *Mis esferas*), en la app **Esferas** del reloj (o manteniendo el dedo en la esfera), desde la app del móvil o desde la página; con *cambio automático* pasan solas cada 30 s. En la app, **Esferas del cambio automático → Elegir** deja quitar las que no quieras que salgan solas: siguen disponibles a mano.
 - Las que tienen ajustes propios o son interactivas lo indican con los botones *Tocar* y *Opciones* de la sección Esferas de la app (ver [[Página de control]]).
-- Las capturas son de la pantalla real (410×502, con sus esquinas), sacadas con `GET /screenshot`.
+- Las capturas son de la pantalla real (410×502, con sus esquinas), sacadas con `python tools/ble_shot.py` (por Bluetooth) o `sershot` (por la consola serie).
 - ¿Echas alguna en falta? [[Crear una esfera]] explica cómo hacer la tuya.
-- Los números 10, 16 y 20 están **retirados**: eran esferas eliminadas (El grito, Acuario y Cuento) y no se vuelven a usar, para que ningún reloj cambie de esfera al actualizar. Si un reloj tenía elegida una de ellas, muestra la siguiente.
+- Los números 9, 10, 16 y 20 están **retirados**: eran esferas eliminadas (WiFi, El grito, Acuario y Cuento) y no se vuelven a usar, para que ningún reloj cambie de esfera al actualizar. Si un reloj tenía elegida una de ellas, muestra la siguiente.
 
 Índice: [Efectos](#efectos) · [Videojuegos](#videojuegos) · [Arte](#arte) · [Naturaleza y espacio](#naturaleza-y-espacio) · [Relojes y útiles](#relojes-y-útiles) · [Mis esferas](#mis-esferas)
 
@@ -99,7 +99,7 @@ En la app (*Esferas → Corriente → Opciones*) se elige:
 
 <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx05.png" alt="Esfera HUD" width="205">
 
-*Número 5* — Interfaz sci-fi: la hora arriba, temperatura del chip, señal WiFi y tiempo encendido en medio, y el anillo de segundos abajo; glitch cada minuto.
+*Número 5* — Interfaz sci-fi: la hora arriba, temperatura del chip, batería y tiempo encendido en medio, y el anillo de segundos abajo; glitch cada minuto.
 
 ### Aventura
 
@@ -191,12 +191,6 @@ En la app (*Esferas → Globos → Opciones*) se elige:
 
 ## Relojes y útiles
 
-### WiFi
-
-<img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx09.png" alt="Esfera WiFi" width="205">
-
-*Número 9* — La hora muy grande, horas encima de minutos, sobre un espectro tenue de las redes WiFi de alrededor (escaneo en segundo plano).
-
 ### Coloso
 
 <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx14.png" alt="Esfera Coloso" width="205">
@@ -245,9 +239,9 @@ La escena está en pixel art y la estatua, a resolución completa, sale de fotos
 
 *Número 28* — La esfera que haces tú en la app del móvil (ver [[App Android]]): de fondo, una **foto** o un **GIF** de la galería encuadrado a la pantalla, o varios que cambian a lo largo del día por **tramos**; encima, la hora **digital** (con la fuente, el tamaño, el sitio, el color, el contorno o la sombra, los segundos y la fecha que elijas) o **analógica**, con agujas clásicas o con agujas que salen del borde para dejar ver el fondo. El GIF se repite mientras la pantalla está encendida y vuelve a empezar al encenderla; con la pantalla apagada no gasta nada.
 
-- Necesita una **microSD** en el reloj: cada esfera se guarda en `/esferas/<número>/`. Sin tarjeta, la app no deja guardarla y la esfera lo avisa.
+- Se guardan en la **memoria del reloj** (unos 18 MB; no hace falta microSD), cada una en `/esferas/<número>/`. Una foto ocupa unos 100 KB y un GIF hasta 3 MB. La app enseña el espacio libre en una barra y lo que ocupa cada esfera y, si una no cabe, lo avisa antes de mandarla. Al pasar a una versión con memoria propia (3.0.0-beta.15), el reloj copia una vez las que tenía en la microSD.
 - Puedes tener varias; se ponen desde la app o desde el escaparate de la app **Esferas** del reloj, donde salen al final, con la miniatura de su imagen. Mientras no pongas ninguna, el número 28 no sale al deslizar. No entra en el cambio automático: se pone a propósito.
-- El móvil guarda una **copia** de cada una, así que si la tarjeta se pierde o se formatea, *Restaurar en el reloj* las vuelve a mandar.
+- El móvil guarda una **copia** de cada una, así que si el reloj las pierde (por ejemplo, al reinstalar el firmware borrando todo), *Restaurar en el reloj* las vuelve a mandar.
 
 ## ¿Una esfera nueva?
 

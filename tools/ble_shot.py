@@ -1,4 +1,4 @@
-"""Screenshot of the clock over Bluetooth, saved as PNG (the Wi-Fi mode has GET /screenshot instead).
+"""Screenshot of the clock over Bluetooth, saved as PNG (without Bluetooth, the console has "sershot").
 
     python tools/ble_shot.py                       # what is on the screen now -> shot.png
     python tools/ble_shot.py --fx 22 --out clasico.png

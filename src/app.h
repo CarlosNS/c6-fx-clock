@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 // Shared state between the render loop (main.c), the control layer (control.c) and the
-// transports (web.c; later Bluetooth). Plain ints written by one task and read by another.
+// transports (Bluetooth and the serial console). Plain ints written by one task and read by another.
 typedef struct {
     // ---- User settings (described in settings.c; ints so one table handles them all) ----
     volatile int fx;           // current face index
@@ -35,6 +35,8 @@ typedef struct {
     // "Globos" face: balloon colours (0 mixed, 1 pastel, 2 red, 3 metallic), how many (3..25 tenths), sky
     // (0 by the time of day, 1 always day), pop sound (0/1)
     volatile int bal_col, bal_num, bal_sky, bal_sound;
+    volatile int kl_art, kl_hue, kl_tube, kl_sect, kl_refl, kl_view, kl_piece, kl_num, kl_spin, kl_dir, kl_grav, kl_min,
+        kl_time, kl_tstyle;
     volatile int raise_wake;   // raising the wrist turns the screen on
     volatile int setup;        // the first-run guide was seen (or skipped)
     volatile int tips;         // how many times the edge hints were shown on the face (they stop at 8)
@@ -43,7 +45,6 @@ typedef struct {
     volatile int tap_wake;     // touching the dark screen turns it on: 0 never, 1 one tap, 2 a double tap
     volatile int lang;         // 0 = Spanish, 1 = English
     volatile int dnd;          // do not disturb: alarms and calls show silently
-    volatile int wifi_on;      // the watch's own Wi-Fi (off by default: the phone brings everything)
     volatile int sd_state;     // microSD for the status bar: SD_NONE, SD_OK, SD_BAD (app_files.c sd_check)
     volatile bool usb_data;    // the USB cable goes to a computer (data), not just a charger
     volatile bool screen_off;  // the panel is asleep (main.c): Bluetooth slows its link then
@@ -74,7 +75,6 @@ typedef struct {
     volatile uint32_t pairing_since; // ms timestamp when it appeared (the phone has 30 s to type it)
 
     // ---- Network ----
-    char ap_ip[16];
     char sta_ip[16];
     char sta_ssid[33];
 } app_state_t;
@@ -87,6 +87,10 @@ enum { SD_NONE, SD_OK, SD_BAD };  // g_app.sd_state
 void app_wake(void);
 // Checks the microSD in the background (app_files.c) and updates g_app.sd_state
 void sd_check(void);
+// The same, waiting for the answer (for a request that needs it now)
+void sd_check_now(void);
+// Whether the card has been read since boot (then reading it again costs nothing more)
+bool sd_touched(void);
 // One folder of the microSD as JSON, for the app's file viewer (GET /files?p=, "get files <path>"):
 // {"st":"ok","path":"/Música","free":B,"total":B,"list":[{"n":"Olas.mp3","d":0,"s":5200000,"m":epoch}]}.
 // st is "none" (no card), "bad" (unreadable) or "nodir". path is from the card's root ("/" = root).

@@ -16,6 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * "Mis esferas": the custom faces made in the page's editor. Each one is kept on the phone (a backup
@@ -26,9 +27,16 @@ import java.security.MessageDigest
  *   source_N.*   each picture as picked, to crop it again (source.* for the older faces)
  *   thumb.jpg    for the list
  * The page reads them at https://appassets.androidplatform.net/mis/<id>/... (MainActivity) and the
- * watch gets face.json and bg.jpg / anim.bin into /esferas/<id>/ on its card (src/bleota.h, file mode).
+ * watch gets face.json and bg.jpg / anim.bin into /esferas/<id>/ in its storage (src/store.c; firmware
+ * before 3.0.0-beta.15 kept them on its microSD), through src/bleota.c's file mode. Its "cust list"
+ * says how much room is left: a face that does not fit is not sent ([NoRoom]).
  */
 object CustomFaces {
+    /** The face does not fit in the watch's storage (nothing of it was sent, or the watch refused it). */
+    class NoRoom(msg: String) : IllegalStateException(msg)
+
+    private fun mb(b: Long) = String.format(Locale("es"), "%.1f MB", b / 1048576.0)
+
     fun dir(c: Context) = File(c.filesDir, "esferas").apply { mkdirs() }
 
     /** What the phone keeps: [{id, name, anim}] */
@@ -80,6 +88,7 @@ object CustomFaces {
         val json = File(d, "face.json").readBytes()
         val pics = pictures(JSONObject(String(json))).filter { only == null || it in only }.map { File(d, it) }.filter { it.exists() }
         val sizes = pics.map { it.length() }
+        checkRoom(link, id, sizes.sum() + json.size, (sizes + json.size.toLong()).max())
         val total = sizes.sum().coerceAtLeast(1)
         var done = 0L
         for ((i, pic) in pics.withIndex()) {
@@ -94,7 +103,24 @@ object CustomFaces {
     }
 
     /**
-     * One file to the watch's card, the way firmware goes (src/bleota.h, file mode): "file begin <size>
+     * Whether [bytes] more fit in the watch for face [id] (its files there now are replaced, but each new
+     * file is written beside the old one, so the biggest must fit whole). Firmware that does not report
+     * its room (older, with the microSD) is not checked here; the watch still refuses a file that does
+     * not fit.
+     */
+    private suspend fun checkRoom(link: ClockBle, id: String, bytes: Long, biggest: Long) {
+        val l = runCatching { link.exchange("cust list", "cust", 8_000) { true } }.getOrNull() ?: return
+        if (!l.has("free")) return
+        val free = l.optLong("free")
+        val list = l.optJSONArray("list")
+        val there = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
+            .firstOrNull { it.optInt("id").toString() == id }?.optLong("size") ?: 0L
+        val need = maxOf(bytes - there, biggest)
+        if (need > free) throw NoRoom("no cabe en el reloj: necesita ${mb(need)} y quedan ${mb(free)} libres; borra alguna esfera para hacer sitio")
+    }
+
+    /**
+     * One file to the watch's storage, the way firmware goes (src/bleota.h, file mode): "file begin <size>
      * <sha256> <path>", then packets <offset><bytes> on the OTA characteristic within the window it
      * gives, acknowledged as it stores them; "done" when it is on the card.
      */
@@ -111,7 +137,12 @@ object CustomFaces {
             when (m.optString("st")) {
                 "ack" -> { acked = m.optInt("off"); progress((acked.toLong() * 100 / data.size).toInt()) }
                 "done" -> done = true
-                "err" -> throw IllegalStateException(m.optString("msg").ifEmpty { "el reloj lo rechazó" })
+                "err" -> {
+                    val msg = m.optString("msg").ifEmpty { "el reloj lo rechazó" }
+                    if (m.optString("code") == "space")
+                        throw NoRoom("no cabe en el reloj: quedan ${mb(m.optLong("free"))} libres; borra alguna esfera para hacer sitio")
+                    throw IllegalStateException(msg)
+                }
             }
         }
         suspend fun next(ms: Long): JSONObject {

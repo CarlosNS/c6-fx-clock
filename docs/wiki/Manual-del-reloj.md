@@ -6,7 +6,7 @@ Manual de uso de **Marea**: cómo se maneja el reloj y qué hace cada una de sus
 
 ## Lo básico
 
-- **La primera vez** que se enciende, el reloj enseña una **introducción** de cuatro pasos: el idioma, los gestos (bajar desde arriba, subir desde abajo, deslizar a un lado, mantener el dedo quieto y volver; se practican: una pantalla en miniatura enseña cada uno y, al hacerlo, dice para qué sirve), el QR para instalar la app del móvil con la espera a que se conecte, y «¡Listo!». Se puede *Saltar* en cualquier paso; BOOT vuelve al paso anterior. Para verla otra vez: *Ajustes → Sistema → Ver la introducción*.
+- **La primera vez** que se enciende, el reloj enseña una **introducción** de cinco pasos: el idioma (cada botón con su bandera); **actualizar**, que ofrece buscar una versión nueva por WiFi ahora o *Más tarde* (si eliges buscar, el reloj se reinicia, hace la [actualización por WiFi](#conexiones) y vuelve a la introducción en los gestos, ya con la última versión); los gestos (bajar desde arriba, subir desde abajo, deslizar a un lado, mantener el dedo quieto y volver; se practican: una pantalla en miniatura enseña cada uno y, al hacerlo, dice para qué sirve), el QR para instalar la app del móvil con la espera a que se conecte, y «¡Listo!». Se puede *Saltar* en cualquier paso; BOOT vuelve al paso anterior. Para verla otra vez: *Ajustes → Sistema → Ver la introducción* (sin el paso de actualizar, que ya está en esos ajustes).
 
   <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/sys-intro.png" alt="Introducción del reloj: idioma, gestos y ¡Listo!" width="600">
 
@@ -54,7 +54,7 @@ Manual de uso de **Marea**: cómo se maneja el reloj y qué hace cada una de sus
 
 | Cuándo | Gesto | Qué hace |
 |---|---|---|
-| Pantalla encendida | Pulsación corta | **Apaga la pantalla** (aunque esté en «siempre encendida», hasta que la despiertes) |
+| Pantalla encendida | Pulsación corta | **Apaga la pantalla** (aunque esté en «siempre encendida», hasta que la despiertes) y vuelve a la esfera: al encenderla verás tu esfera, aunque estuvieras en una app o un menú. Una llamada, una alarma o la introducción siguen donde estaban |
 | Pantalla apagada | Pulsación corta | La enciende |
 | Suena una alarma | Pulsación corta | La para |
 | En cualquier momento | Mantener | Sale una noche junto al mar con el **símbolo de apagado**: su anillo dorado se llena mientras la luna se pone, y el borde junto a PWR brilla. Si lo sueltas antes, la luna vuelve a subir y no pasa nada |
@@ -77,7 +77,7 @@ Qué entiende, por ejemplo:
 |---|---|
 | Crear una alarma | «pon una alarma a las siete y media de lunes a viernes», «despiértame a las 6 y cuarto», «alarma en diez minutos», «alarma a las ocho de la tarde todos los días» |
 | Cambiar de esfera | «pon la esfera Ónix», «cambia a Coloso» |
-| No molestar, WiFi, siempre encendida, modo noche, cambio automático | «activa no molestar», «apaga el wifi», «desactiva el cambio automático» |
+| No molestar, siempre encendida, modo noche, cambio automático | «activa no molestar», «quita el modo noche», «desactiva el cambio automático» |
 | Brillo y volumen | «brillo al 50», «brillo al máximo», «volumen 30» |
 | Abrir una app | «abre el cronómetro», «enciende la linterna», «abre los pasos» |
 
@@ -118,7 +118,6 @@ En *Ajustes → Sistema → Restablecer ajustes* del reloj, o en la app (*Ajuste
 | Formato 24 h / segundos | Sí / sí |
 | Volumen | 70 % |
 | No molestar | No |
-| WiFi del reloj | Apagado |
 | Órdenes de voz | Apagadas |
 | Objetivo de pasos | 10.000 |
 | Esfera | Plasma, con todas en el cambio automático, que queda apagado |
@@ -129,7 +128,7 @@ En *Ajustes → Sistema → Restablecer ajustes* del reloj, o en la app (*Ajuste
 | Corriente | Seda, Hielo, hora tejida, 1.600 partículas, turbulencia normal y brillo 90 % |
 | Globos | Variados, cielo según la hora, cantidad normal y sonido al explotar |
 
-Se conservan el **idioma**, los **móviles emparejados**, la **red WiFi** guardada, las **alarmas**, el **historial de pasos** y la **hora**.
+Se conservan el **idioma**, los **móviles emparejados**, la **red WiFi** guardada para actualizar, las **alarmas**, el **historial de pasos** y la **hora**.
 
 ## La pantalla
 
@@ -144,8 +143,7 @@ Se conservan el **idioma**, los **móviles emparejados**, la **red WiFi** guarda
 Arriba en los menús y las apps:
 
 - a la izquierda, el símbolo de **Bluetooth**: verde con el móvil conectado; sin él **parpadea** en gris mientras el reloj busca la app;
-- a su lado, el **WiFi** en verde cuando el reloj está conectado a tu red (con el WiFi apagado, o sin red, no sale);
-- a su lado, una **tarjeta** si hay microSD: crema si se lee bien, coral con **!** si responde pero no se puede leer (sin formato o con uno que el reloj no entiende). Sin tarjeta no sale nada;
+- a su lado, una **tarjeta** cuando el reloj ha usado la microSD (al abrir **Archivos** o pedírsela la app): crema si se lee bien, coral con **!** si responde pero no se puede leer (sin formato o con uno que el reloj no entiende). El reloj no mira la tarjeta por su cuenta, para ahorrar batería (ver *La batería*), así que hasta entonces no sale;
 - y el **tridente USB** en verde cuando el cable va a un ordenador (lleva datos). Con un cargador no aparece; el rayo de la batería dice que carga;
 - en el centro, la **hora**;
 - a la derecha, la **batería** con su porcentaje y un **rayo** mientras está enchufado (ver [La batería](#la-batería)).
@@ -159,7 +157,7 @@ Desliza desde el borde de arriba en la esfera.
 | Control | Qué hace |
 |---|---|
 | **Brillo** | Arrastra la barra (o su tirador) con el dedo |
-| **WiFi** | Enciende o apaga el WiFi del reloj. Viene **apagado**: el móvil trae la hora, el tiempo y las actualizaciones por Bluetooth. Encendido dice *buscando*, *conectado* o *red propia* |
+| **Noche** | Enciende o apaga el [modo noche](#la-pantalla) (brillo bajo de 23:00 a 07:00, o las horas que elijas en la app) |
 | **Silencio** | *No molestar*: ni las alarmas ni las llamadas suenan (las alarmas se siguen mostrando) |
 | **Pantalla** | *Siempre encendida* o *normal* (siempre encendida gasta más batería) |
 | **Linterna** | Abre la [linterna](#linterna); al salir vuelves aquí |
@@ -180,7 +178,7 @@ Es el **menú principal**. Para abrirlo, desliza desde el borde de abajo hacia a
 
 <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/sys-faces.png" alt="App Esferas" width="200">
 
-Un escaparate con todas las esferas, cada una en miniatura y con la forma de la pantalla, por grupos (Efectos, Videojuegos, Arte, Naturaleza y espacio, Relojes y útiles) y, al final, las tuyas de **Mis esferas** (las que hay en la microSD), con borde lila. Al mantener el dedo en la esfera, esta se encoge hasta quedar en el centro del escaparate, con las de al lado asomando.
+Un escaparate con todas las esferas, cada una en miniatura y con la forma de la pantalla, por grupos (Efectos, Videojuegos, Arte, Naturaleza y espacio, Relojes y útiles) y, al final, las tuyas de **Mis esferas**, con borde lila. Al mantener el dedo en la esfera, esta se encoge hasta quedar en el centro del escaparate, con las de al lado asomando.
 
 - **Desliza a los lados** para pasar de esfera, igual que en la esfera; un desliz rápido avanza varias. Entre un grupo y otro hay un pequeño hueco. La lista da la vuelta.
 - **Desliza arriba o abajo** para saltar al principio del grupo siguiente o del anterior.
@@ -191,7 +189,7 @@ Un escaparate con todas las esferas, cada una en miniatura y con la forma de la 
 - También se llega manteniendo el dedo sobre la esfera.
 - Para cambiar de esfera sin abrir la app: desliza a los lados en la esfera, o pulsa BOOT.
 - Qué esferas salen en el **cambio automático**, el color de Clásico y Ónix, las opciones de Dunas, Mariposa, Corriente y Globos y la ciudad de Tiempo se eligen en la app del móvil.
-- **Mis esferas:** las esferas que haces en la app con tu foto o tu GIF se guardan en la microSD del reloj y salen al final del escaparate; también se ponen desde la app (ver [[Esferas]]).
+- **Mis esferas:** las esferas que haces en la app con tu foto o tu GIF se guardan en la memoria del reloj (no en la microSD) y salen al final del escaparate; también se ponen desde la app (ver [[Esferas]]).
 
 ## Alarmas
 
@@ -302,10 +300,10 @@ Un menú de **secciones**, cada una con lo que contiene debajo de su nombre. Al 
 | | Contar pasos | Apagado, el acelerómetro descansa y el reloj gasta algo menos (Pasos lo avisa) |
 | | Voz (mantén BOOT) | Las [órdenes de voz](#órdenes-de-voz) |
 | **Conexiones** | Bluetooth | Nombre del reloj y si hay móvil conectado |
-| | WiFi | Red y dirección IP del reloj |
 | | Olvidar móviles | Borra los emparejamientos (toca dos veces) |
 | **Sistema** | Versión, memoria libre, batería, tiempo encendido | Información |
-| | Ver la introducción | Idioma, gestos y la app del móvil, como la primera vez |
+| | Actualizar por WiFi | Busca una versión nueva sin el móvil y pregunta antes de instalarla (ver [Conexiones](#conexiones)) |
+| | Ver la introducción | Idioma, gestos y la app del móvil, como la primera vez (sin el paso de actualizar) |
 | | Restablecer ajustes | Vuelve a los de fábrica, tras confirmar (la introducción no vuelve a salir sola) |
 | **App del móvil** | Un código QR | El enlace a la última versión de la app Marea para Android |
 
@@ -317,23 +315,27 @@ Otros ajustes, como la velocidad de las animaciones, la ciudad del tiempo o las 
 
 ## La hora y el tiempo
 
-- **Hora:** la pone el móvil al conectar y cada 30 minutos, o internet por WiFi, con la zona horaria de Madrid y su horario de verano. La guarda el **reloj de hardware** de la placa, que sigue contando con el reloj apagado.
-- **Tiempo:** de [Open-Meteo](https://open-meteo.com/). Lo trae el móvil o el propio reloj por WiFi cada 10 minutos, y gana el dato más reciente. La ciudad se elige en la app (por defecto, Sevilla), o activa ahí *Seguir al móvil* para que sea la de donde esté el móvil: con la ubicación aproximada (WiFi y antenas, sin GPS), al conectar y cada media hora; cambia si el móvil está a más de 5 km. Lo usan la esfera Tiempo y otras.
+- **Hora:** la pone el móvil al conectar y cada 30 minutos (o internet, al actualizar por WiFi), con la zona horaria de Madrid y su horario de verano. La guarda el **reloj de hardware** de la placa, que sigue contando con el reloj apagado.
+- **Tiempo:** de [Open-Meteo](https://open-meteo.com/). Lo trae el móvil al conectar y cada 30 minutos. La ciudad se elige en la app (por defecto, Sevilla), o activa ahí *Seguir al móvil* para que sea la de donde esté el móvil: con la ubicación aproximada (WiFi y antenas, sin GPS), al conectar y cada media hora; cambia si el móvil está a más de 5 km. Lo usan la esfera Tiempo y otras.
 
 ## La batería
 
 - El porcentaje se ve en la barra de estado y en los ajustes rápidos.
 - Con el cable USB conectado aparece un **rayo** sobre el icono: *cargando* mientras sube y *cargada* al llegar al máximo.
+- **Carga:** la batería es pequeña (unos 200 mAh, medidos en una carga completa) y el reloj la carga a 200 mA, en algo más de una hora de vacía a llena. La placa viene de fábrica cargando a 400 mA, el doble de su capacidad, que la calienta y la desgasta antes.
 - Al 15 % o menos, el icono se pone en rojo coral. Al 10 % el reloj enciende la pantalla y avisa: **BATERÍA BAJA**.
 - **Apagado seguro:** si la batería baja de 3,30 V durante 9 segundos seguidos (sin cable), el reloj muestra *Batería agotada*, guarda los ajustes y se apaga del todo, antes de que un apagón a mitad de una escritura pueda estropear algo. Para volver a usarlo, cárgalo y pulsa el botón **PWR**. La hora la conserva el reloj de hardware.
-- Con la pantalla apagada y sin cable, el procesador **duerme** casi todo el tiempo (más del 80 %). Solo se despierta para lo que esté activado: el acelerómetro si cuenta pasos o tiene *Levantar la muñeca*; BOOT y el táctil lo despiertan al momento por su cuenta, y el botón PWR se mira dos veces por segundo. El Bluetooth sigue conectado a su ritmo lento (cada medio segundo) y, si el móvil lo acelera, el reloj vuelve a pedir el lento. Con el cable puesto no duerme (la consola USB sigue activa), así que un puerto USB de ordenador puede no cargarlo: usa un cargador de móvil.
-- **Registro de batería:** cada 15 minutos guarda la carga, el voltaje y cuánto estuvo encendida la pantalla, con la fecha y la hora, en la memoria flash (32 horas). Sobrevive a quedarse sin batería. Se lee con la orden `batlog` por la consola serie o en `http://<IP del reloj>/batlog`.
-- Para que dure más: WiFi apagado (como viene), brillo bajo, pantalla que se apaga pronto, sin *Siempre encendida* y esferas oscuras.
+- Con la pantalla apagada y sin cable, el procesador **duerme** casi todo el tiempo (cerca del 90 %). Solo se despierta para lo que esté activado: el acelerómetro si cuenta pasos o tiene *Levantar la muñeca*; BOOT y el táctil lo despiertan al momento por su cuenta, y el botón PWR se mira dos veces por segundo. Con el cable puesto no duerme (la consola USB sigue activa), así que un puerto USB de ordenador puede no cargarlo: usa un cargador de móvil.
+- **Bluetooth con la pantalla apagada:** sigue conectado a su ritmo lento (cada medio segundo), y el reloj puede saltarse dos de cada tres citas con el móvil cuando no tiene nada que decir. Lo que manda el móvil (avisos, música, llamadas) puede tardar hasta un segundo y medio más. Si el móvil acelera el enlace, el reloj vuelve a pedir el lento.
+- **Táctil con la pantalla apagada:** si *Tocar para encender* está en *No*, el táctil hiberna y no gasta nada; al encender la pantalla con un botón o la muñeca vuelve en un instante.
+- **microSD:** una tarjeta que el reloj ha leído sigue gastando hasta que pierde la corriente, aunque no se use. Con la tarjeta del reloj de pruebas eran unos 6 mA, casi el doble que todo el reloj con la pantalla apagada (unos 3,5 mA); depende de la tarjeta. Por eso el reloj no la lee por su cuenta (ni al arrancar ni al encender la pantalla), solo cuando la usas: **Archivos**, el modo USB, el visor de archivos de la app y el registro del podómetro. **Mis esferas** ya no la usan: se guardan en la memoria del reloj (la primera vez con la versión 3.0.0-beta.15, el reloj lee la tarjeta una vez para copiarlas). Después de usarla, vuelve a gastar poco si la sacas y la vuelves a poner, o si apagas el reloj con PWR. Si no la usas, puedes dejarla fuera.
+- **Registro de batería:** cada 15 minutos guarda la carga, el voltaje y cuánto estuvo encendida la pantalla, con la fecha y la hora, en la memoria flash (32 horas). Sobrevive a quedarse sin batería. Además, en la memoria del reloj (las últimas 16 horas, se pierde al cortar la corriente) guarda una muestra cada 5 minutos con el **porcentaje de tiempo despierto** del procesador (`awake_pct`; con la pantalla apagada y sin cable debería rondar el 10 %) y cuántos **mensajes Bluetooth** llegaron del móvil (`ble_rx`) y se le mandaron (`ble_tx`) en esos 5 minutos. Se lee con la orden `batlog` por la consola serie.
+- Para que dure más: brillo bajo, pantalla que se apaga pronto, sin *Siempre encendida* y esferas oscuras.
 
 ## Conexiones
 
 - **Bluetooth:** la [[App Android]] se queda conectada mientras el reloj está cerca y vuelve a conectar sola. El reloj se anuncia como **Marea XXXX** y recuerda hasta 3 móviles.
-- **WiFi:** viene **apagado** para ahorrar batería; se enciende en los ajustes rápidos o en la app (*Conexión → WiFi del reloj*). Solo hace falta para la [[Página de control]] desde un navegador, en `http://<IP del reloj>` (la IP sale en *Ajustes → Conexiones*). Si no encuentra tu red, lo vuelve a intentar con pausas cada vez más largas, hasta una por minuto. Sin red guardada, o si la tuya no responde en un minuto, crea la suya, **Marea** (clave `mareamarea`, página en `http://192.168.4.1`).
-- **Actualizaciones:** desde la app, *Actualizaciones → Buscar actualización*. El móvil descarga la versión nueva y se la pasa al reloj por Bluetooth, sin WiFi (ver [[Actualizaciones]]).
+- **Actualizaciones:** desde la app, *Actualizaciones → Buscar actualización*. El móvil descarga la versión nueva y se la pasa al reloj por Bluetooth (ver [[Actualizaciones]]).
+- **WiFi, solo para actualizar sin el móvil:** *Ajustes → Sistema → Actualizar por WiFi*. El reloj se reinicia en modo actualización y se conecta a la red guardada; si no tiene ninguna o no la encuentra, enseña las redes de alrededor para que elijas una y escribas la clave con el teclado de la pantalla. Dice si hay versión nueva y **pregunta** antes de instalarla; si no la hay, vuelve a la esfera. El resto del tiempo el WiFi está apagado: el reloj no lo usa para nada más.
 
 ¿Algo no funciona? [[Solución de problemas]].

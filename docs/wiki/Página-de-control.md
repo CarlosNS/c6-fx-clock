@@ -1,9 +1,8 @@
-La misma página de control funciona por tres caminos. Lo único que cambia es cómo llega al reloj (`src/transport.js`):
+La misma página de control funciona por dos caminos, los dos por Bluetooth. Lo único que cambia es cómo llega al reloj (`src/transport.js`):
 
 | Camino | Enlace | Dónde |
 |---|---|---|
 | **App Android** | Bluetooth | Dentro de la app (ver [[App Android]]) |
-| **Navegador por WiFi** | WiFi | `http://<IP del reloj>` (sale en *Ajustes → Conexiones* del reloj), o `http://192.168.4.1` conectado a la red `Marea` (clave `mareamarea`) |
 | **Web Bluetooth** | Bluetooth | Chrome o Edge de escritorio o Android abriendo la página desde un servidor local (`src/index.html` en `http://localhost`) y pulsando *Buscar el reloj* |
 
 ## Secciones
@@ -20,24 +19,10 @@ La página tiene el estilo del reloj (*Marea Solsticial*: pixel art nocturno, co
   - **Órdenes de voz:** el interruptor y ejemplos (ver [[Manual del reloj]]). Solo funcionan con la app de Android; al activarlas, la app pide el permiso de micrófono.
   - **Hora:** formato 24 h y segundos. La hora llega sola desde el móvil.
   - **Objetivo de pasos diario:** de 1.000 a 50.000, en saltos de 500.
-  - **Móvil y conexión:** si el reloj está conectado, olvidarlo, los permisos de la app (segundo plano, música y llamadas, y micrófono si las órdenes de voz están activas) y el WiFi del reloj (interruptor y red).
+  - **Móvil y conexión:** si el reloj está conectado, olvidarlo, los permisos de la app (segundo plano, música y llamadas, y micrófono si las órdenes de voz están activas) y la **red para actualizar**: la red WiFi que usa el reloj cuando se actualiza sin el móvil (*Ajustes → Sistema → Actualizar por WiFi*, en el reloj). El reloj no usa el WiFi para nada más.
   - **Actualizaciones:** versión del reloj y de la app, y botones para actualizar (ver [[Actualizaciones]]).
-  - **Avanzado:** restablecer los ajustes (con una ventana que explica qué vuelve a fábrica y qué se queda), calibrar el podómetro (grabar el acelerómetro en la microSD), sincronizar la hora a mano, la sincronización de la app, batería, firmware, rendimiento, información de depuración en la pantalla y actualizar subiendo un archivo (solo por WiFi).
+  - **Avanzado:** restablecer los ajustes (con una ventana que explica qué vuelve a fábrica y qué se queda), calibrar el podómetro (grabar el acelerómetro en la microSD), sincronizar la hora a mano, la sincronización de la app, batería, firmware, rendimiento e información de depuración en la pantalla.
 
 Los nombres y las descripciones de las esferas vienen del firmware y por ahora solo están en español.
 
-## Por WiFi, además
-
-Útil para depurar o para integrarlo con otras cosas:
-
-| Petición | Respuesta |
-|---|---|
-| `GET /status` | Estado completo en JSON (ajustes, hora, red, memoria, fps, tiempo de render, actualización) |
-| `GET /faces` | Catálogo de esferas: nombre, grupo, descripción y ajustes propios |
-| `GET /alarms` | Alarmas con su etiqueta y su animación, y los nombres de las animaciones |
-| `GET /files?p=/Música` | Una carpeta de la microSD: estado de la tarjeta, espacio y lista con nombre, carpeta o no, tamaño y fecha |
-| `GET /a/<archivo>` | Imágenes y fuentes de la página: vistas previas (`fxN.webp`, `alarmN.webp`) y `jersey10.ttf`, `vt323.ttf` |
-| `GET /screenshot` | La pantalla como BMP (el lienzo de la esfera o de la vista del sistema). Opcionales: `fx` (esfera), `h` y `m` (simular una hora), `wait` (ms antes de capturar) |
-| WebSocket `/ws` | Los mismos comandos de texto que por Bluetooth (ver [[Arquitectura]]) |
-
-Por ejemplo, `http://192.168.1.140/screenshot?fx=22&h=10&m=10` captura la esfera Clásico a las 10:10.
+Hasta la 3.0.0-beta.14 el reloj servía también esta página por WiFi, en su propia dirección IP. Ya no: el WiFi solo se enciende para actualizarse (ver [[Actualizaciones]]). Para depurar o integrarlo con otras cosas están el [[Protocolo Bluetooth]] y la consola serie (ver [[Compilar y contribuir]]).

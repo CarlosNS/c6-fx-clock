@@ -24,6 +24,14 @@ static void push(ev_type_t t, int x, int y, int dx, int dy, ev_dir_t dir)
     s_tail = next;
 }
 
+void input_tap(int x, int y)
+{
+    s_x0 = x, s_y0 = y, s_edge = 0;
+    push(EV_DOWN, x, y, 0, 0, 0);
+    push(EV_TAP, x, y, 0, 0, 0);
+    push(EV_UP, x, y, 0, 0, 0);
+}
+
 void input_swallow(void)
 {
     s_swallow = true;

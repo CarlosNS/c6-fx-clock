@@ -1,6 +1,6 @@
 """Takes the previews the app shows (src/web/fxN.webp for each face, alarmN.webp for each alarm
-animation) from a real watch: USB on COM7 for the console, the watch's Wi-Fi for the screenshots.
-It also makes the face picker's thumbnails (tools/face_thumbs.py, src/thumbs/).
+animation) from a real watch, all over the USB serial console (COM7): the screenshots come from the
+console's "sershot". It also makes the face picker's thumbnails (tools/face_thumbs.py, src/thumbs/).
 Run it after adding a face or an alarm animation, then rebuild (the firmware packs src/web/ through
 tools/web_pack.py; the app copies it).
 
@@ -9,19 +9,20 @@ tools/web_pack.py; the app copies it).
     python tools/web_previews.py --alarms       # only the alarm animations
     python tools/web_previews.py --port COM7
 
-The watch restarts when the session opens (as in the tests). Its face, automatic change, alarm 0 and
-Wi-Fi switch are put back as they were. The alarm previews need at least one alarm on the watch.
+The watch restarts when the session opens (as in the tests). Its face, automatic change and alarm 0
+are put back as they were. The alarm previews need at least one alarm on the watch. A screenshot
+over the console takes some seconds (the frame goes as hexadecimal text).
 """
 import argparse
-import io
 import json
 import os
+import re
 import sys
 import time
-import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
+from clocklib import fx_live  # noqa: E402
 from clocklib.board import SerialSession  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -29,6 +30,7 @@ import face_thumbs  # noqa: E402
 
 OUT = os.path.join(ROOT, "src", "web")
 SIZE = (274, 336)  # the wide canvas: what most faces draw; native 410x502 frames are scaled to it
+CUSTOM = 28  # Mis esferas: each person's own background, nothing to preview
 
 
 def main():
@@ -46,25 +48,43 @@ def main():
         while time.time() < end:
             s._read()
 
-    m = s.mark()
-    cmd("wifi 1", 0.3)
-    ip = s.read_until(r"Connected to \S+, open http://([\d.]+)", 60, m).group(1)
-    get = lambda p, t=20: urllib.request.urlopen(f"http://{ip}{p}", timeout=t).read()
-    st = json.loads(get("/status"))
-    shot = lambda q="": Image.open(io.BytesIO(get("/screenshot" + q, 30))).convert("RGB").resize(SIZE, Image.LANCZOS)
+    def ask(c, name, timeout=10):
+        """Sends a console command that answers "<name> {json}" and returns the JSON."""
+        m = s.mark()
+        s.send(c)
+        return json.loads(s.read_until(name + r" (\{.*\})\r?\n", timeout, m).group(1))
+
+    def shot():
+        """The last frame over the console: "sershot W H", then rows of RGB565 in hex, byte-swapped
+        (the panel's order), then "sershot end"."""
+        m = s.mark()
+        s.send("sershot")
+        head = s.read_until(r"sershot (\d+) (\d+)\r?\n", 15, m)
+        end = s.read_until(r"sershot end", 120, head.end())
+        w, h = int(head.group(1)), int(head.group(2))
+        rows = [r for r in s.text[head.end():end.start()].split() if re.fullmatch(r"[0-9a-f]{%d}" % (w * 4), r)]
+        assert len(rows) == h, f"screenshot cut short: {len(rows)} of {h} rows"
+        data = bytearray()
+        for r in rows:
+            data += bytes.fromhex(r)  # the panel's order: each pixel ends up RGB565 little-endian
+        img = Image.frombuffer("RGB", (w, h), _rgb(data, w * h), "raw", "RGB", 0, 1)
+        return img.resize(SIZE, Image.LANCZOS)
+
     save = lambda im, name: (im.save(os.path.join(OUT, name), "WEBP", quality=78, method=6), print("  ", name))
+    cmd("ui home", 6)  # past the 5 s boot splash (main.c, SPLASH_MS), on the face
+    st = ask("status", "status")
     done = set()
     try:
         if not a.alarms:
             cmd("auto 0")
-            faces = json.loads(get("/faces"))["faces"]
-            for i, f in enumerate(faces):
-                if f.get("x") or (a.faces and i not in a.faces):
+            for i in fx_live():
+                if i == CUSTOM or (a.faces and i not in a.faces):
                     continue
-                save(shot(f"?fx={i}&wait=2500"), f"fx{i}.webp")
+                cmd(f"fx {i}", 2.5)
+                save(shot(), f"fx{i}.webp")
                 done.add(i)
         if a.alarms or not a.faces:
-            al = json.loads(get("/alarms"))
+            al = ask("alarms", "alarms")
             if not al["list"]:
                 print("No alarms on the watch: create one to take the alarm previews")
             else:
@@ -82,8 +102,18 @@ def main():
     finally:
         cmd(f"fx {st['fx']}")
         cmd(f"auto {st.get('auto', 0)}")
-        cmd(f"wifi {st.get('wifi', 0)}")
         s.close()
+
+
+def _rgb(data, n):
+    """RGB565 little-endian -> RGB888."""
+    out = bytearray(n * 3)
+    for i in range(n):
+        v = data[2 * i] | data[2 * i + 1] << 8
+        out[3 * i] = (v >> 11) * 255 // 31
+        out[3 * i + 1] = (v >> 5 & 63) * 255 // 63
+        out[3 * i + 2] = (v & 31) * 255 // 31
+    return bytes(out)
 
 
 if __name__ == "__main__":

@@ -1,23 +1,24 @@
 ﻿## Capas del firmware
 
 ```
-transportes   web.c (HTTP + WebSocket)     ble.c (GATT, NimBLE)     console.c (serie)
-                         \                      |                     /
+transportes   ble.c (GATT, NimBLE)     console.c (serie)
+                         \                 /
 control       control.c   órdenes de texto y JSON de estado
               settings.c  tabla única de ajustes (NVS + orden + JSON con la misma clave)
               ota.c       actualización por trozos, independiente del transporte
               update.c    modo actualización: manifiesto, HTTPS, SHA-256, resultado
+              upd_ui.c    pantallas del modo actualización: redes, teclado, oferta y resultado
               bootmode.c  modos normal / UPDATE / USB en NVS
 sistema       sys.c       vistas: esfera, ajustes rápidos, lanzador, app; gestos sobre la esfera
               input.c     gestos del táctil (toque, pulsación larga, arrastre, deslizar desde un borde)
               ui.c        dibujo con el estilo Marea Solsticial (paneles, texto, controles, fondos)
               app_*.c     apps    alarm.c    steps.c    audio.c (ES8311)    phone.c (música y llamadas)
-servicios     net.c (WiFi)    clock.c (hora)    weather.c (tiempo)    usbdisk.c (modo USB)
+servicios     net.c (WiFi, solo en UPDATE)    clock.c (hora)    weather.c (tiempo)    usbdisk.c (modo USB)
 pantalla      main.c (bucle a 30 fps, reposo, botón)    fx_*.c (esferas)    gfx.c    lcd_co5300.c
 placa         board.c    pmu_axp2101.c    rtc_pcf85063.c    touch_ft3168.c    imu_qmi8658.c    i2c_bus.c
 ```
 
-La idea central: **todo se controla con mensajes de texto**. Un transporte solo tiene que pasar textos a `app_command()` y devolver `app_status_json()`. Por eso la web, el Bluetooth y la consola serie hacen exactamente lo mismo.
+La idea central: **todo se controla con mensajes de texto**. Un transporte solo tiene que pasar textos a `app_command()` y devolver `app_status_json()`. Por eso el Bluetooth y la consola serie hacen exactamente lo mismo.
 
 ## El bucle principal (`main.c`)
 
@@ -35,7 +36,7 @@ Un **vigilante** reinicia el reloj si el bucle pasa 8 s parado, y al arrancar di
 | Ancho | 274×336 | ×1,5 con suavizado, recortado a 410×502 | las demás esferas (`FX_WIDE`) |
 | Antiguo | 172×320 | ×1,5 en un recuadro | ninguna esfera (`FX_COMPAT`, para compatibilidad) |
 
-Escribir la PSRAM es lo que más cuesta, así que el lienzo ancho, con la mitad de píxeles, deja a las esferas animadas llegar a 30 fps. La ampliación la hace la tarea de envío, por franjas, en RAM interna. Las capturas (`GET /screenshot`, `shot` por Bluetooth) devuelven el lienzo del último fotograma.
+Escribir la PSRAM es lo que más cuesta, así que el lienzo ancho, con la mitad de píxeles, deja a las esferas animadas llegar a 30 fps. La ampliación la hace la tarea de envío, por franjas, en RAM interna. Las capturas (`shot` por Bluetooth, `sershot` por la consola serie) devuelven el lienzo del último fotograma.
 
 ## El sistema (`sys.c`)
 
@@ -56,14 +57,15 @@ Una por mensaje (lista completa en `src/control.h`):
 | `time <epoch_s> <ms>` | Pone la hora (la manda el móvil) |
 | `loc <lat> <lon> <nombre>` | Ciudad del tiempo |
 | `wx <t10> <código> <hum> <viento> <máx10> <mín10> <es_de_día>` | Tiempo enviado por el móvil (temperaturas en décimas) |
-| `wifi` + `\n<ssid>\n<contraseña>` | Guarda y usa una red WiFi |
+| `wifi` + `\n<ssid>\n<contraseña>` | Guarda la red WiFi con la que se actualiza el reloj sin el móvil |
 | `music <suena 0/1> <volumen>\|<título>\|<artista>`, `music off` | Lo que suena en el móvil |
 | `call ring\|<quién>`, `call end` | Llamada entrante y su final |
 | `ui home\|quick\|launcher\|app N|ring|tap X Y\|tap X Y\|swipe dir [borde]\|long X Y` | Maneja el sistema a distancia (tests y capturas) |
 | `drag <x> <y> <dx> <dy>` / `up` | Panel táctil de las esferas interactivas |
 | `dbgtime <h> <m>` | Previsualiza otra hora del día (`-1 0` = hora real) |
 | `mode ble\|update\|usb` | Reinicia en ese modo |
-| `update apply <url del manifiesto>` | Actualiza por internet |
+| `update apply <url del manifiesto>` | Actualiza por internet con la red guardada, sin preguntar (relojes sin la actualización por Bluetooth) |
+| `update here [<url del manifiesto>]` | Lo mismo que *Ajustes → Sistema → Actualizar por WiFi*: pide la red si hace falta y pregunta antes de instalar. Sin URL, el manifiesto publicado |
 | `ota begin <tamaño> <sha256> <versión>` / `ota abort` | Actualización por Bluetooth desde el móvil (solo Bluetooth; ver [[Protocolo Bluetooth]]) |
 | `reset settings` | Ajustes de fábrica, menos el idioma |
 | `steplog 1` / `steplog 0` | Graba el acelerómetro para calibrar el podómetro y lo guarda en `/pasos/` de la microSD |
@@ -72,10 +74,12 @@ Una por mensaje (lista completa en `src/control.h`):
 | `alarm <i> time <h> <m>` / `days <máscara>` / `del` | Cambia la hora o los días de una alarma, o la borra |
 | `alarm <i> label <texto>` / `anim <n>` / `on <0\|1>` / `test` | Etiqueta, animación, encendido de una alarma, o hacerla sonar ya |
 | `unpair` | Olvida todos los móviles emparejados |
-| `cust list` / `sel <n>` / `try <n>` / `del <n>` / `reload <n>` | Mis esferas: lista de la microSD, poner una (0 = ninguna), enseñarla 8 s, borrarla, volver a leerla tras recibirla |
-| `file begin <tamaño> <sha256> <ruta>` / `file abort` | Un archivo a `/esferas/` de la microSD (solo Bluetooth; ver [[Protocolo Bluetooth]]) |
+| `cust list` / `sel <n>` / `try <n>` / `del <n>` / `reload <n>` | Mis esferas: lista de la memoria del reloj (con el espacio libre), poner una (0 = ninguna), enseñarla 8 s, borrarla, volver a leerla tras recibirla |
+| `file begin <tamaño> <sha256> <ruta>` / `file abort` | Un archivo a `/esferas/` de la memoria del reloj (solo Bluetooth; ver [[Protocolo Bluetooth]]) |
 
-Solo por Bluetooth: `get info`, `get status`, `get faces`, `get alarms`, `get files <ruta>`, `shot` (captura de pantalla) y `sync done` (fin de una sincronización). Ver [[Protocolo Bluetooth]]. Por WiFi, lo mismo son las peticiones `GET` de [[Página de control]].
+Solo por Bluetooth: `get info`, `get status`, `get faces`, `get alarms`, `get files <ruta>`, `shot` (captura de pantalla) y `sync done` (fin de una sincronización). Ver [[Protocolo Bluetooth]].
+
+Solo por la consola serie, para pruebas: `status` (el estado en JSON), `alarms` (las alarmas en JSON), `sershot` (captura en texto hexadecimal), `tap <x> <y>` (un toque en la pantalla, también en modo actualización), `batlog`, `pm` y otras de medida (ver `src/console.c`).
 
 ## Ajustes (`settings.c`)
 
@@ -127,14 +131,14 @@ Añadir un ajuste es **una línea** en la tabla de `settings.c`: se guarda en NV
 
 ## Esferas
 
-Cada esfera es un `src/fx_*.c` con una función que dibuja un fotograma completo, y una entrada en `fx_list` (`src/fx_common.c`) con su nombre, grupo, lienzo, descripción, si es interactiva y sus ajustes propios. La app y la web construyen su menú a partir de ese catálogo (`get faces` o `GET /faces`), así que una esfera nueva aparece sola. Ver [[Crear una esfera]].
+Cada esfera es un `src/fx_*.c` con una función que dibuja un fotograma completo, y una entrada en `fx_list` (`src/fx_common.c`) con su nombre, grupo, lienzo, descripción, si es interactiva y sus ajustes propios. La app y la página construyen su menú a partir de ese catálogo (`get faces`), así que una esfera nueva aparece sola. Ver [[Crear una esfera]].
 
-**Mis esferas** (`fx_custom.c`, número 28, grupo -1 para que no salga en la lista del reloj) dibuja la esfera propia elegida (ajuste `cust`). Lee de la microSD `/esferas/<n>/face.json` (con cJSON) y el fondo: `bg.jpg` de 410×502, o `anim.bin` («MAN1», una tabla con la duración, la posición y el tamaño de cada fotograma, y los fotogramas JPEG de 274×336, que se amplían ×1,5). Los JPEG se descodifican con el TJpgDec de la ROM. La hora se dibuja con las mismas fuentes y las mismas reglas que la vista previa de la app (`src/webapp/miesferas.js`): el alfa de cada glifo a una máscara, el contorno (dilatándola) o la sombra, y el color encima. `tools/font_atlas.py` saca las fuentes del firmware a `src/webapp/fuentes.png` y `fuentes.json` para el editor.
+**Mis esferas** (`fx_custom.c`, número 28, grupo -1 para que no salga en la lista del reloj) dibuja la esfera propia elegida (ajuste `cust`). Lee de la memoria del reloj (`store.c`) `/esferas/<n>/face.json` (con cJSON) y el fondo: `bg.jpg` de 410×502, o `anim.bin` («MAN1», una tabla con la duración, la posición y el tamaño de cada fotograma, y los fotogramas JPEG de 274×336, que se amplían ×1,5). Los JPEG se descodifican con el TJpgDec de la ROM. La hora se dibuja con las mismas fuentes y las mismas reglas que la vista previa de la app (`src/webapp/miesferas.js`): el alfa de cada glifo a una máscara, el contorno (dilatándola) o la sombra, y el color encima. `tools/font_atlas.py` saca las fuentes del firmware a `src/webapp/fuentes.png` y `fuentes.json` para el editor.
 
 ## Modos de arranque (`bootmode.c`)
 
-- **Normal** (`ble` o `wifi`, que significan lo mismo): WiFi y Bluetooth a la vez.
-- **UPDATE:** una sola vez, para descargar una actualización.
+- **Normal** (`ble` o `wifi`, nombres antiguos que significan lo mismo): solo Bluetooth. El WiFi no se arranca, y así quedan libres unos 87 KB de RAM interna.
+- **UPDATE:** una sola vez, para descargar una actualización. Es el único modo con WiFi (`net.c`); sin la memoria del Bluetooth, el WiFi y el HTTPS caben de sobra. Si lo pidió el reloj (`update here`, ajuste *Actualizar por WiFi*), `upd_ui.c` enseña las redes, el teclado para la clave y la oferta de la versión nueva antes de instalar nada.
 - **USB:** una sola vez, la microSD como disco USB (`usbdisk.c`); el puerto USB pasa a TinyUSB y la consola serie desaparece hasta el siguiente arranque.
 
 En los dos de una sola vez, al entrar, el modo guardado ya es el de vuelta, así que un fallo nunca deja el reloj atrapado.
@@ -143,7 +147,7 @@ En los dos de una sola vez, al entrar, el modo guardado ya es el de vuelta, así
 
 `src/index.html` es una página de una sola pieza con secciones (`#inicio`, `#esferas`, `#alarmas`, `#archivos`, `#ajustes`…): el `#` de la dirección dice cuál se ve, así que el botón atrás del navegador o del móvil recorre las secciones. Los textos están en español en el HTML y en inglés en `data-en`; `tr(es, en)` hace lo mismo en el script, y el idioma es el ajuste `lang` del reloj.
 
-Sus imágenes y fuentes están en `src/web/`: vistas previas de las esferas (`fxN.webp`, N = número de la esfera) y de las animaciones de alarma (`alarmN.webp`), sacadas del reloj con `tools/web_previews.py`, y Jersey 10 y VT323 recortadas a los caracteres latinos. `tools/web_pack.py` las junta en `src/web.pack` antes de cada compilación (PlatformIO lo lanza solo) y el reloj las sirve en `/a/<nombre>`. La app copia la carpeta tal cual. En el mismo paquete van, como `thumb/fxN.jpg`, las miniaturas del selector de esferas (`src/thumbs/`, 200×245, hechas desde las vistas previas con `tools/face_thumbs.py`); `app_faces.c` las descodifica con TJpgDec en una tarea de fondo, solo las siete más cercanas al centro.
+Sus imágenes y fuentes están en `src/web/`: vistas previas de las esferas (`fxN.webp`, N = número de la esfera) y de las animaciones de alarma (`alarmN.webp`), sacadas del reloj con `tools/web_previews.py`, y Jersey 10 y VT323 recortadas a los caracteres latinos. La app copia la carpeta tal cual. `tools/web_pack.py` junta en `src/web.pack`, antes de cada compilación (PlatformIO lo lanza solo), las miniaturas del selector de esferas, como `thumb/fxN.jpg` (`src/thumbs/`, 200×245, hechas desde las vistas previas con `tools/face_thumbs.py`); `app_faces.c` las descodifica con TJpgDec en una tarea de fondo, solo las siete más cercanas al centro.
 
 ## La app Android
 

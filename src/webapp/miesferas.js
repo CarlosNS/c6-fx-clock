@@ -6,8 +6,10 @@
 // in from the edge), with colour, outline or shadow, seconds and date. The preview is drawn by the same
 // rules as the watch from the same font data (fuentes.png / fuentes.json, made by tools/font_atlas.py).
 //
-// Everything is kept on the phone too (CustomFaces.kt, files/esferas/<id>/), so a new card can be
-// filled again ("Restaurar en el reloj").
+// Everything is kept on the phone too (CustomFaces.kt, files/esferas/<id>/), so the watch can be
+// filled again ("Restaurar en el reloj"). The watch keeps them in its own storage (the flash, about
+// 18 MB; older firmware, on the microSD): the list shows the room left, and a face that does not fit
+// is not sent.
 (function () {
 'use strict';
 const WN = 410, HN = 502, WA = 274, HA = 336, CORNER = 120;
@@ -206,10 +208,22 @@ let LOCAL = [], WATCH = null, ED = null, busy = false;
 let autoDone = false;  // faces kept only on the phone already sent on this connection (or tried)
 const box = () => $('mislist');
 
+// The watch's space bar: the same text twice, light on the empty part and dark on the filled one (the top
+// layer is clipped to the used share), so it reads wherever the fill ends
+const SPT = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 8px;" +
+  "font:400 22px/1 'Jersey 10',system-ui,sans-serif;white-space:nowrap;overflow:hidden";
+
 function inject() {
   const host = $('mis');
   host.innerHTML = `
   <p class="lbl">${tr('Mis esferas', 'My faces')}</p>
+  <div class="stack hide" id="misspace" style="gap:6px">
+    <div role="meter" id="misspbar" style="position:relative;height:36px;background:var(--off);border:3px solid var(--linea)">
+      <div class="sptx" style="${SPT};color:var(--crema)"></div>
+      <div class="sptx" id="misspfill" style="${SPT};background:var(--oro);color:var(--noche)"></div>
+    </div>
+    <div class="small hide" id="misspwarn" style="color:var(--coral)">${tr('Casi lleno: borra alguna esfera para hacer sitio.', 'Almost full: delete a face to make room.')}</div>
+  </div>
   <div class="panel red hide" id="missd"></div>
   <div class="stack" id="mislist" style="gap:10px"></div>
   <div class="inline" style="gap:10px">
@@ -233,6 +247,7 @@ function inject() {
   v.innerHTML = `
   <div class="top"><button class="back" aria-label="${tr('Atrás', 'Back')}"><svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#F9B25A" d="M5 1h2v2H5v1H4v2h1v1h2v2H5V8H4V7H3V6H2V4h1V3h1V2h1z"/></svg></button><h1 id="medt">${tr('Nueva esfera', 'New face')}</h1></div>
   <div class="list"><label class="row col"><span class="dim">${tr('Nombre', 'Name')}</span><input type="text" id="mename" maxlength="30"></label></div>
+  <div class="dim small hide" id="meused"></div>
   <div class="panel stack" style="gap:10px;align-items:center">
     <canvas id="mecv" width="${WN}" height="${HN}" style="width:min(82vw,300px);aspect-ratio:${WN}/${HN};border-radius:24%;background:#000;touch-action:none;image-rendering:pixelated"></canvas>
     <div class="seg" role="group"><button id="memcrop" class="on">${tr('Encuadrar fondo', 'Frame the picture')}</button><button id="memtime">${tr('Mover la hora', 'Move the time')}</button><button id="memdate">${tr('Mover la fecha', 'Move the date')}</button></div>
@@ -275,7 +290,13 @@ function inject() {
 
 // ---------------------------------------------------------------- the list
 function idsKnown() { return new Set([...LOCAL.map(f => f.id), ...(WATCH && WATCH.list ? WATCH.list.map(f => f.id) : [])]); }
-function sdOk() { return WATCH && WATCH.sd === 'ok'; }
+// The watch can keep faces: its storage works (firmware from 3.0.0-beta.15) or, before, it has a microSD
+function sdOk() { return WATCH && (WATCH.st ? WATCH.st : WATCH.sd) === 'ok'; }
+function mb(b) {
+  if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + ' KB';
+  return (b / 1048576).toLocaleString(LANG ? 'en' : 'es', {maximumFractionDigits: 1, minimumFractionDigits: 1}) + ' MB'; }
+// The bytes of base64 data
+function b64Bytes(s) { const d = s.slice(s.indexOf(',') + 1); return Math.floor(d.length * 3 / 4) - (d.endsWith('==') ? 2 : d.endsWith('=') ? 1 : 0); }
 async function refresh() {
   try { LOCAL = JSON.parse(ClockBridge.customLocal()); } catch (e) { LOCAL = []; }
   renderList();
@@ -289,14 +310,31 @@ function renderList() {
   items.sort((a, b) => a.id - b.id);
   const sd = $('missd');
   sd.classList.toggle('hide', !WATCH || sdOk() || !!WATCH.err);
-  if (WATCH && !sdOk() && !WATCH.err) sd.textContent = WATCH.sd === 'bad' ? tr('La microSD del reloj no se puede leer: Mis esferas la necesitan.', 'The watch’s microSD cannot be read: My faces need it.') : tr('El reloj no tiene microSD: Mis esferas la necesitan para guardarse.', 'The watch has no microSD: My faces need one.');
+  if (WATCH && !sdOk() && !WATCH.err) sd.textContent = WATCH.st ? tr('La memoria del reloj no funciona: no se pueden guardar esferas. Reinícialo; si sigue igual, reinstala el firmware.', 'The watch’s storage is not working: faces cannot be kept. Restart it; if it stays so, install the firmware again.')
+    : WATCH.sd === 'bad' ? tr('La microSD del reloj no se puede leer: Mis esferas la necesitan.', 'The watch’s microSD cannot be read: My faces need it.') : tr('El reloj no tiene microSD: Mis esferas la necesitan para guardarse.', 'The watch has no microSD: My faces need one.');
+  const sp = $('misspace'), hasSpace = WATCH && !WATCH.err && sdOk() && WATCH.total > 0;
+  sp.classList.toggle('hide', !hasSpace);
+  if (hasSpace) {
+    const low = WATCH.free < 2 * 1048576, used = Math.max(0, WATCH.total - WATCH.free);
+    const pct = Math.min(100, Math.max(0, used * 100 / WATCH.total));
+    const text = tr(`${mb(WATCH.free)} libres de ${mb(WATCH.total)}`, `${mb(WATCH.free)} free of ${mb(WATCH.total)}`);
+    for (const t of sp.querySelectorAll('.sptx')) t.textContent = text;
+    const fill = $('misspfill');
+    fill.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+    fill.style.background = low ? 'var(--coral)' : 'var(--oro)';
+    $('misspbar').setAttribute('aria-label', tr('Espacio en el reloj: ', 'Space on the watch: ') + text);
+    $('misspwarn').classList.toggle('hide', !low);
+  }
+  showUsed();
   $('misnew').disabled = WATCH !== null && !WATCH.err && !sdOk();
   const missing = WATCH && sdOk() && LOCAL.some(f => !onWatch.has(f.id));
   $('misrest').classList.toggle('hide', !missing);
   if (!items.length) { box().innerHTML = `<div class="panel dim">${tr('Aún no tienes ninguna. Crea una con tu foto o un GIF.', 'None yet. Make one with your photo or a GIF.')}</div>`; return; }
   box().innerHTML = items.map(f => {
     const sel = WATCH && WATCH.sel === f.id && status.fx === 28;
-    const where = f.watchOnly ? tr('solo en el reloj', 'only on the watch') : !WATCH || WATCH.err ? '' : onWatch.has(f.id) ? tr('en el reloj', 'on the watch') : tr('solo en el móvil', 'only on the phone');
+    const size = faceSize(f.id);
+    const where = (f.watchOnly ? tr('solo en el reloj', 'only on the watch') : !WATCH || WATCH.err ? '' : onWatch.has(f.id) ? tr('en el reloj', 'on the watch') : tr('solo en el móvil', 'only on the phone')) +
+      (size ? ' · ' + mb(size) : '');
     const thumb = f.watchOnly ? '' : `<img class="prev" alt="" src="https://appassets.androidplatform.net/mis/${f.id}/thumb.jpg?v=${f.v || 0}" style="width:66px;height:81px;border:3px solid var(--linea);border-radius:12px;flex:none">`;
     return `<div class="panel${sel ? ' gold' : ''}" style="display:flex;gap:12px;align-items:center" data-id="${f.id}">
       ${thumb}<div style="flex:1;min-width:0"><div class="tt">${esc(f.name || tr('Sin nombre', 'No name'))}</div><div class="dim small">${where}${f.anim ? ' · GIF' : ''}${sel ? ' · ' + tr('puesta', 'showing') : ''}</div></div>
@@ -307,6 +345,24 @@ function renderList() {
     const p = el.querySelector('.mpick'); if (p) p.onclick = () => { ClockBridge.customCmd('cust sel ' + id); if (WATCH) WATCH.sel = id; status.fx = 28; renderList(); };
     const e = el.querySelector('.medit'); if (e) e.onclick = () => openEditor(id);
   }
+}
+// What a face takes on the watch, in bytes (0: not there, or a watch that does not say)
+function faceSize(id) {
+  const w = WATCH && WATCH.list ? WATCH.list.find(f => f.id === id) : null;
+  return w && w.size > 0 ? w.size : 0;
+}
+// In the editor: how much of the watch this face takes
+function showUsed() {
+  const u = $('meused');
+  if (!u) return;
+  const size = ED && !ED.isNew ? faceSize(ED.id) : 0;
+  u.classList.toggle('hide', !size);
+  if (size) u.textContent = tr(`Ocupa ${mb(size)} en el reloj`, `It takes ${mb(size)} on the watch`) +
+    (WATCH.total > 0 ? tr(` (${pctOf(size)} de su memoria)`, ` (${pctOf(size)} of its storage)`) : '');
+}
+function pctOf(b) {
+  const p = b * 100 / WATCH.total;
+  return (p < 1 ? p.toLocaleString(LANG ? 'en' : 'es', {maximumFractionDigits: 1}) : Math.round(p)) + ' %';
 }
 function sending(title, pct, text) {
   const m = $('missend');
@@ -386,6 +442,7 @@ async function openEditor(id) {
   }
   $('medt').textContent = ED.isNew ? tr('Nueva esfera', 'New face') : tr('Editar esfera', 'Edit face');
   $('medel').classList.toggle('hide', ED.isNew);
+  showUsed();
   syncControls();
   syncSlots();
   pickSlot(0);
@@ -699,7 +756,7 @@ async function save() {
   keepSlot();
   const why = problem();
   if (why) { $('mest').textContent = why; return; }
-  if (WATCH && !WATCH.err && !sdOk()) { $('mest').textContent = tr('El reloj necesita una microSD para guardarla.', 'The watch needs a microSD to keep it.'); return; }
+  if (WATCH && !WATCH.err && !sdOk()) { $('mest').textContent = WATCH.st ? tr('La memoria del reloj no funciona.', 'The watch’s storage is not working.') : tr('El reloj necesita una microSD para guardarla.', 'The watch needs a microSD to keep it.'); return; }
   busy = true; $('mesave').disabled = true;
   const keepCur = ED.cur;
   try {
@@ -732,6 +789,18 @@ async function save() {
     t.getContext('2d').drawImage(pcv, 0, 0, 132, 162);
     files['thumb.jpg'] = b64(await (await blobOf(t, 0.8)).arrayBuffer());
     pickSlot(keepCur);
+    // Room on the watch (firmware that says it): the pictures that go and the settings. Each picture is
+    // written beside the one it replaces before that one goes, so count them whole
+    if (WATCH && !WATCH.err && WATCH.free !== undefined) {
+      let need = JSON.stringify(F).length;
+      for (const sl of ED.slots) if (files[sl.pic]) need += b64Bytes(files[sl.pic]);
+      if (need > WATCH.free) {
+        busy = false; $('mesave').disabled = false;
+        $('mest').textContent = tr(`No cabe en el reloj: necesita ${mb(need)} y quedan ${mb(WATCH.free)} libres. Borra alguna de tus esferas o usa una imagen o un GIF más corto.`,
+          `It does not fit on the watch: it needs ${mb(need)} and ${mb(WATCH.free)} are free. Delete one of your faces or use a picture or a shorter GIF.`);
+        return;
+      }
+    }
     $('mest').textContent = '';
     sending(tr(`Enviando «${F.name}» al reloj`, `Sending «${F.name}» to the watch`), 0, tr('Preparando…', 'Preparing…'));
     ClockBridge.customSave(ED.id, JSON.stringify(F), JSON.stringify(files), !onWatchNow());

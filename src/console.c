@@ -1,25 +1,33 @@
 #include "console.h"
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "app.h"
+#include "board.h"
 #include "batlog.h"
 #include "esp_heap_caps.h"
 #include "ble.h"
 #include "pmu_axp2101.h"
 #include "intro.h"
 #include "lcd.h"
+#include "driver/gpio.h"
+#include "i2c_bus.h"
 #include "voice.h"
 #include "steps.h"
+#include "touch.h"
+#include "input.h"
 #include "app_plug.h"
+#include "alarm.h"
 #include "control.h"
 #include "esp_log.h"
 #include "esp_pm.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 
 static const char *TAG = "console";
@@ -32,11 +40,169 @@ void console_start(void)
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
 }
 
+// "battest": currents from the battery voltage. The AXP2101 converts it by itself once a second, so
+// a reading taken 1.3 s or more after a change shows the current after it, and one taken while the
+// chip sleeps shows the sleeping current (the chip only wakes for the reading).
+//   "battest cal" (on USB): 12 x (charger off, charger on at 50 mA): the resistance
+//   "battest" (on USB, then unplug): the charger stops, and then
+//     phase 0: readings before unplugging (the battery resting) and after (chip held awake): the
+//              step is the awake current
+//     phase 1: 12 x (5 s held awake, 5 s light sleep)
+//     phase 2: 12 x (light sleep as is, light sleep with a change) for each change named after
+//              "battest" (up to two): "pins" pulls the free pins, "mic" powers the ES7210's analog
+//              part and microphone amplifiers down, "spk" the ES8311's references, "imu" stops the
+//              accelerometer, "sd" holds the microSD's lines (command and data up, clock down), and
+//              "pan" turns ALDO2 (the panel's power enable) off
+//   "battest show": phase, part, cycle, mV of every reading. The resistance from "cal" turns the
+//   steps into currents; CLAUDE.md has the method and what it measured
+#define BT_MAX 320
+typedef struct {
+    uint8_t ph, sub, cyc, pad;
+    int16_t mv;
+} bt_rec_t;
+static bt_rec_t *s_bt;
+static int s_bt_n = -1;
+
+// Pins that float in light sleep (CONFIG_PM_SLP_DISABLE_GPIO) and go into chips: the panel's QSPI
+// (CS pulled up, the rest down), the microSD clock, the I2S lines to the codecs
+static const int8_t BT_PD[] = {11, 4, 5, 6, 7, 2, 16, 41, 45, 40, 42};
+static void bt_pins(bool pulled)
+{
+    gpio_sleep_set_pull_mode(12, pulled ? GPIO_PULLUP_ONLY : GPIO_FLOATING);
+    for (size_t i = 0; i < sizeof(BT_PD); i++)
+        gpio_sleep_set_pull_mode(BT_PD[i], pulled ? GPIO_PULLDOWN_ONLY : GPIO_FLOATING);
+}
+
+static char s_bt_act[2][6];
+static int s_bt_nact;
+static volatile bool s_bt_busy;
+
+static void bt_act(const char *a, bool on)
+{
+    if (strcmp(a, "pins") == 0) bt_pins(on);
+    else if (strcmp(a, "sd") == 0) {  // the microSD's command and data lines held up, its clock down
+        gpio_sleep_set_pull_mode(BOARD_SD_CMD, on ? GPIO_PULLUP_ONLY : GPIO_FLOATING);
+        gpio_sleep_set_pull_mode(BOARD_SD_D0, on ? GPIO_PULLUP_ONLY : GPIO_FLOATING);
+        gpio_sleep_set_pull_mode(BOARD_SD_CLK, on ? GPIO_PULLDOWN_ONLY : GPIO_FLOATING);
+    }
+    else if (strcmp(a, "imu") == 0) i2c_reg_write(0x6B, 0x08, on ? 0x00 : 0x01);
+    else if (strcmp(a, "pan") == 0) {  // ALDO2: the panel's power enable
+        int v = pmu_reg(0x90);
+        if (v >= 0) pmu_reg_write(0x90, on ? v & ~0x02 : v | 0x02);
+    }
+    else if (strcmp(a, "spk") == 0) i2c_reg_write(0x18, 0x0D, on ? 0xFC : 0xFA);
+    else if (strcmp(a, "mic") == 0) {
+        for (int r = 0x47; r <= 0x4A; r++) i2c_reg_write(0x40, r, on ? 0xFF : 0x00);
+        i2c_reg_write(0x40, 0x40, on ? 0xC0 : 0x80);
+    }
+}
+
+static void bt_add(int ph, int sub, int cyc)
+{
+    int v = pmu_vbat_raw();
+    if (v > 0 && s_bt_n < BT_MAX) s_bt[s_bt_n++] = (bt_rec_t){(uint8_t)ph, (uint8_t)sub, (uint8_t)cyc, 0, (int16_t)v};
+}
+
+// One part of a cycle: change made at t0, then readings at 1.3, 2.3, 3.3 and 4.3 s
+static void bt_part(int ph, int sub, int cyc)
+{
+    TickType_t t = xTaskGetTickCount();
+    vTaskDelayUntil(&t, pdMS_TO_TICKS(1300));
+    for (int i = 0; i < 4; i++) {
+        bt_add(ph, sub, cyc);
+        if (i < 3) vTaskDelayUntil(&t, pdMS_TO_TICKS(1000));
+    }
+    vTaskDelayUntil(&t, pdMS_TO_TICKS(200));
+}
+
+static void bt_print(void)
+{
+    if (!s_bt || s_bt_n < 0) {
+        printf("battest: no result\n");
+        return;
+    }
+    printf("battest n=%d acts=%s,%s\n", s_bt_n, s_bt_nact > 0 ? s_bt_act[0] : "", s_bt_nact > 1 ? s_bt_act[1] : "");
+    for (int i = 0; i < s_bt_n; i++) printf("bt %d %d %d %d\n", s_bt[i].ph, s_bt[i].sub, s_bt[i].cyc, s_bt[i].mv);
+    printf("battest end\n");
+}
+
+static void bt_task(void *arg)
+{
+    bool cal = (intptr_t)arg;
+    int r18 = pmu_reg(0x18), r62 = pmu_reg(0x62);
+    if (!s_bt) s_bt = heap_caps_calloc(BT_MAX, sizeof(bt_rec_t), MALLOC_CAP_SPIRAM);
+    esp_pm_lock_handle_t lock = NULL;
+    if (!s_bt || r18 < 0 || r62 < 0 || esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "battest", &lock) != ESP_OK) {
+        printf("battest: cannot start\n");
+        s_bt_busy = false;
+        vTaskDelete(NULL);
+    }
+    s_bt_n = 0;
+    pmu_battery_t b = {0};
+    if (cal) {
+        pmu_reg_write(0x62, 2);  // 50 mA
+        for (int c = 0; c < 12; c++)
+            for (int sub = 0; sub < 2; sub++) {
+                pmu_reg_write(0x18, sub ? r18 | 0x02 : r18 & ~0x02);
+                bt_part(9, sub, c);
+            }
+        pmu_reg_write(0x62, r62);
+    } else {
+        pmu_reg_write(0x18, r18 & ~0x02);  // charger stopped: the battery rests
+        g_app.wake_until = (uint32_t)(esp_timer_get_time() / 1000);  // screen off
+        printf("battest: charger stopped; unplug the cable\n");
+        // Phase 0: a reading a second; the cable is looked at every 100 ms
+        bt_rec_t ring[12];
+        int k = 0;
+        TickType_t t = xTaskGetTickCount();
+        for (int i = 0;; i++) {
+            if ((pmu_reg(0x00) >> 5 & 1) == 0) break;
+            if (i % 10 == 0) {
+                int v = pmu_vbat_raw();
+                ring[k++ % 12] = (bt_rec_t){0, 0, 0, 0, (int16_t)v};
+            }
+            vTaskDelayUntil(&t, pdMS_TO_TICKS(100));
+        }
+        esp_pm_lock_acquire(lock);
+        for (int i = (k > 12 ? k - 12 : 0); i < k; i++) s_bt[s_bt_n++] = ring[i % 12];
+        t = xTaskGetTickCount();
+        vTaskDelayUntil(&t, pdMS_TO_TICKS(1300));
+        for (int i = 0; i < 15; i++) {
+            bt_add(0, 1, i);
+            vTaskDelayUntil(&t, pdMS_TO_TICKS(1000));
+        }
+        // Phase 1: awake / asleep (the main loop allows light sleep once it has seen the cable go)
+        for (int c = 0; c < 6; c++)
+            for (int sub = 0; sub < 2; sub++) {
+                if (sub) esp_pm_lock_release(lock);
+                else if (c) esp_pm_lock_acquire(lock);
+                bt_part(1, sub, c);
+            }
+        // Phase 2 (and 3): as is / with the change, asleep
+        for (int a = 0; a < s_bt_nact; a++) {
+            for (int c = 0; c < 12; c++)
+                for (int sub = 0; sub < 2; sub++) {
+                    bt_act(s_bt_act[a], sub);
+                    bt_part(2 + a, sub, c);
+                }
+            bt_act(s_bt_act[a], false);
+        }
+        // Back on the cable: the charger again
+        while (pmu_battery(&b) && !b.usb) vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    // Charger on whatever it was at the start: a run cut short by a reset leaves it off, and the
+    // next one would read that and put it back (pmu_charger_init() also fixes it at boot)
+    pmu_reg_write(0x18, r18 | 0x02);
+    esp_pm_lock_delete(lock);
+    s_bt_busy = false;
+    if (pmu_battery(&b) && b.usb) bt_print();
+    vTaskDelete(NULL);
+}
+
 static void run_line(char *line)
 {
     // The "wifi" command takes the network on separate lines; on the console it is typed as
     // "wifi <ssid> <password>" (so no spaces in the network name)
-    // "wifi 0" / "wifi 1" (one word) is the on/off setting, as over Bluetooth
     if (strncmp(line, "wifi ", 5) == 0) {
         char *pass = strchr(line + 5, ' ');
         if (pass) {
@@ -63,8 +229,68 @@ static void run_line(char *line)
         ble_diag();
         return;
     }
+    if (strcmp(line, "touchdiag") == 0) {  // is the touch controller asleep (hibernating) or answering?
+        touch_diag();
+        return;
+    }
     if (strcmp(line, "pmudiag") == 0) {  // the charger's settings
         pmu_diag();
+        return;
+    }
+    if (strcmp(line, "awakediag") == 0) {  // why the screen is (or is not) awake
+        extern void main_diag(void);
+        main_diag();
+        return;
+    }
+    if (strcmp(line, "battest show") == 0) {
+        bt_print();
+        return;
+    }
+    if (strncmp(line, "battest", 7) == 0 && (line[7] == 0 || line[7] == ' ') && !s_bt_busy) {
+        bool cal = strcmp(line, "battest cal") == 0;
+        s_bt_nact = cal ? 0 : sscanf(line, "battest %5s %5s", s_bt_act[0], s_bt_act[1]);
+        if (s_bt_nact < 0) s_bt_nact = 0;
+        s_bt_busy = true;
+        if (xTaskCreatePinnedToCoreWithCaps(bt_task, "battest", 4096, (void *)(intptr_t)cal, 3, NULL, 0,
+                                            MALLOC_CAP_SPIRAM) != pdPASS)
+            s_bt_busy = false;
+        return;
+    }
+    if (strcmp(line, "adcrate") == 0) {  // how often the AXP2101 updates its battery voltage reading
+        int last = -1, changes = 0, n = 0;
+        int64_t t0 = esp_timer_get_time(), first = 0, lastc = 0;
+        while (esp_timer_get_time() - t0 < 2000000) {
+            int v = pmu_vbat_raw();
+            if (v <= 0) continue;
+            n++;
+            if (last >= 0 && v != last) {
+                if (!changes) first = esp_timer_get_time();
+                lastc = esp_timer_get_time();
+                changes++;
+            }
+            last = v;
+        }
+        printf("adcrate reads=%d changes=%d mean_us=%lld\n", n, changes,
+               changes > 1 ? (long long)((lastc - first) / (changes - 1)) : -1LL);
+        return;
+    }
+    unsigned pr, pv, pa;
+    if (sscanf(line, "i2cr %x %x %x", &pa, &pr, &pv) == 3) {  // read pv registers of the chip at pa from pr
+        printf("i2cr %02X:", pa);
+        for (unsigned i = 0; i < pv && i < 64; i++) {
+            uint8_t v = 0;
+            bool ok = i2c_reg_read((uint8_t)pa, (uint8_t)(pr + i), &v, 1);
+            printf(ok ? " %02X=%02X" : " %02X=--", pr + i, v);
+        }
+        printf("\n");
+        return;
+    }
+    if (sscanf(line, "pmureg %x %x", &pr, &pv) == 2) {  // write an AXP2101 register (measurements only)
+        printf("pmureg %02X <- %02X %s\n", pr, pv, pmu_reg_write((int)pr, (int)pv) ? "ok" : "failed");
+        return;
+    }
+    if (sscanf(line, "pmureg %x", &pr) == 1) {
+        printf("pmureg %02X = %02X\n", pr, pmu_reg((int)pr));
         return;
     }
     if (strcmp(line, "batlog") == 0) {  // the battery log (batlog.c) without Wi-Fi
@@ -85,6 +311,11 @@ static void run_line(char *line)
         g_app.freeze_req = false;
         return;
     }
+    int tx, ty;
+    if (sscanf(line, "tap %d %d", &tx, &ty) == 2) {  // a finger's tap, for the tests (input_tap)
+        input_tap(tx, ty);
+        return;
+    }
     if (strcmp(line, "sershot") == 0) {  // screenshot over the console (no Wi-Fi, no Bluetooth): "sershot W H" then hex rows, RGB565 panel order
         int w, h;
         g_app.freeze_req = true;
@@ -103,6 +334,14 @@ static void run_line(char *line)
         printf("sershot end\n");
         free(row);
         free(copy);
+        return;
+    }
+    if (strcmp(line, "alarms") == 0) {  // the alarms as JSON, like "get alarms" over Bluetooth (tools/web_previews.py)
+        char *buf = heap_caps_malloc(1100, MALLOC_CAP_SPIRAM);
+        if (!buf) return;
+        alarms_json(buf, 1100);
+        printf("alarms %s\n", buf);
+        free(buf);
         return;
     }
     if (strcmp(line, "intro") == 0) {  // see the power-on animation without cutting the power

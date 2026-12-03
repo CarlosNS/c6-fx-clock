@@ -3,30 +3,40 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Wi-Fi: the board's own access point plus, optionally, the home network (station)
-void net_start(void);
-// Wi-Fi power save follows the screen: light with it on, deep (one beacon a second) with it off
-void net_power(bool screen_on);
-// Switches the radio on or off ("wifi" setting; net_start() follows g_app.wifi_on). Off by default:
-// the phone brings everything over Bluetooth
-void net_enable(bool on);
-bool net_enabled(void);
-// The watch's own access point is up (only without a reachable home network)
-bool net_ap_on(void);
-// Joins a new home network; the Wi-Fi driver stores it in NVS so it survives reboots
-void net_set_sta(const char *ssid, const char *pass);
-// Whether a home network is stored (any mode, Wi-Fi need not be running); copies its name
+// Wi-Fi, only in the UPDATE boot (update.c): the watch joins a network to fetch an update and that is
+// all. In normal use everything comes from the phone over Bluetooth and the radio is never started.
+
+// The saved network ("clock" namespace in NVS). It can be stored in any mode (the phone sends it with
+// "wifi\n<ssid>\n<password>") without the radio running.
+bool net_saved(char *ssid, size_t ssid_size, char *pass, size_t pass_size);
+void net_save(const char *ssid, const char *pass);
+// Whether a network is saved; copies its name
 bool net_has_sta_config(char *ssid, size_t size);
-// Puts the stored network's name in g_app.sta_ssid (modes without Wi-Fi, for the status)
+// Puts the saved network's name in g_app.sta_ssid (for the status)
 void net_load_saved_ssid(void);
 
-// Background scan of the networks around (used by the "WiFi" face)
+// Starts the stack and the radio (station only, not joined to anything yet)
+void net_init(void);
+
+// Joins a network (forgets any earlier attempt). Mesh networks: a node that never hands out an address
+// is left for the strongest other node of the same network.
+void net_join(const char *ssid, const char *pass);
+typedef enum {
+    NET_IDLE,       // not trying
+    NET_JOINING,    // looking for it, associating or waiting for an address
+    NET_UP,         // joined, with an address (g_app.sta_ip)
+    NET_BAD_PASS,   // the network refused the password
+    NET_NOT_FOUND,  // no network of that name in range
+} net_state_t;
+net_state_t net_state(void);
+// Stops trying and leaves the network
+void net_leave(void);
+
+// The networks around, one entry per name (the strongest node), strongest first, hidden ones left out.
+// Blocks for the scan (about 2 s); leaves any network first.
 typedef struct {
     char ssid[33];
     int8_t rssi;
-    uint8_t ch;
-    uint8_t mine;  // the network the board is connected to
+    bool secure;  // needs a password
 } wifi_net_t;
-void net_wifi_scan_request(void);  // starts a non-blocking scan if none is running
-// Copies the latest results; returns how many. `stamp` increases with every completed scan.
-int net_wifi_scan_get(wifi_net_t *out, int max, uint32_t *stamp);
+int net_scan(wifi_net_t *out, int max);

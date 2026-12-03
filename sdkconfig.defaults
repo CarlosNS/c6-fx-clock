@@ -95,3 +95,6 @@ CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 # names in the Western European code page
 CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FATFS_CODEPAGE_850=y
+
+# LittleFS (store.c): its buffers in PSRAM, internal RAM is what runs short
+CONFIG_LITTLEFS_MALLOC_STRATEGY_SPIRAM=y

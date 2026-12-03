@@ -30,6 +30,9 @@ void sys_force(void);
 void sys_toast(const char *msg);
 
 void sys_home(void);
+// The PWR key turned the screen off: back to the face (not over an alert), without waking the screen,
+// so the next wake shows the face
+void sys_home_on_lock(void);
 void sys_open_quick(void);
 void sys_open_launcher(void);
 void sys_open_app(int index);

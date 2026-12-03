@@ -67,7 +67,7 @@ void app_command(const char *cmd)
         char *pass = strchr(buf, '\n');
         if (pass) {
             *pass++ = 0;
-            if (buf[0]) net_set_sta(buf, pass);
+            if (buf[0]) net_save(buf, pass);
         }
         return;
     }
@@ -115,6 +115,9 @@ void app_command(const char *cmd)
         ble_forget_all();
         return;
     }
+    // The watch's own "Actualizar por WiFi" (the tests may give another manifest)
+    if (strcmp(cmd, "update here") == 0) update_request_here(NULL);
+    if (strncmp(cmd, "update here ", 12) == 0) update_request_here(cmd + 12);
     if (strncmp(cmd, "update apply ", 13) == 0) {  // reboots into UPDATE with that manifest
         const char *msg = "";
         if (update_request(cmd + 13, &msg)) boot_mode_switch(BOOT_UPDATE);

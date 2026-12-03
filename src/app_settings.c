@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "sys.h"
 #include "ui_icons.h"
+#include "update.h"
 
 #define TOP 120
 #define ROW 82
@@ -65,19 +66,15 @@ static void info_bt(char *b, size_t n)
 {
     snprintf(b, n, "%s · %s", ble_name(), ble_connected() ? TR("conectado", "connected") : TR("sin móvil", "no phone"));
 }
-static void info_wifi(char *b, size_t n)
-{
-    if (!g_app.wifi_on) snprintf(b, n, "%s", TR("apagado", "off"));
-    else if (g_app.sta_ip[0]) snprintf(b, n, "%s · %s", g_app.sta_ssid, g_app.sta_ip);
-    else snprintf(b, n, "%s", g_app.sta_ssid[0] ? TR("conectando…", "connecting…") : TR("sin red", "no network"));
-}
 static void info_forget(char *b, size_t n)
 {
     snprintf(b, n, "%s", s_forget_armed ? TR("toca otra vez para confirmar", "tap again to confirm") : TR("borra los emparejados", "removes paired phones"));
 }
-static bool s_reset_dlg;
+// A question over the list: reset the settings, or restart to look for an update over Wi-Fi
+static enum { DLG_NONE, DLG_RESET, DLG_UPDATE } s_dlg;
 static void info_reset(char *b, size_t n) { snprintf(b, n, "%s", TR("vuelve a los valores de fábrica", "back to the factory values")); }
-static void act_reset(void) { s_reset_dlg = true; }
+static void act_reset(void) { s_dlg = DLG_RESET; }
+static void act_update(void) { s_dlg = DLG_UPDATE; }
 static void info_intro(char *b, size_t n) { snprintf(b, n, "%s", TR("idioma, gestos y la app del móvil", "language, gestures and the phone app")); }
 static void act_intro(void) { sys_alert(&app_setup); }
 static void act_forget(void)
@@ -111,12 +108,12 @@ static const row_t ROWS[] = {
     {R_CHOICE, "Objetivo de pasos", "Steps goal", "goal", &g_app.step_goal, 0, 0, GOALS},
     {R_SWITCH, "Contar pasos", "Count steps", "steps", &g_app.steps_on},  // off: the accelerometer rests (battery)
     {R_SWITCH, "Voz (mantén BOOT)", "Voice (hold BOOT)", "voice", &g_app.voice},
-    S("Conexiones", "Connections", "Bluetooth, móviles, WiFi", "Bluetooth, phones, Wi-Fi"),
+    S("Conexiones", "Connections", "Bluetooth y móviles", "Bluetooth and phones"),
     {R_INFO, "Bluetooth", "Bluetooth", NULL, NULL, 0, 0, NULL, info_bt},
     {R_ACTION, "Olvidar móviles", "Forget phones", NULL, NULL, 0, 0, NULL, info_forget, act_forget},
-    {R_INFO, "WiFi", "Wi-Fi", NULL, NULL, 0, 0, NULL, info_wifi},
-    S("Sistema", "System", "Versión, batería, reset", "Version, battery, reset"),
+    S("Sistema", "System", "Versión, actualizar", "Version, update"),
     {R_INFO, "Versión", "Version", NULL, NULL, 0, 0, NULL, info_version},
+    {R_ACTION, "Actualizar por WiFi", "Update over Wi-Fi", NULL, NULL, 0, 0, NULL, NULL, act_update},
     {R_INFO, "Memoria libre", "Free memory", NULL, NULL, 0, 0, NULL, info_memory},
     {R_INFO, "Batería", "Battery", NULL, NULL, 0, 0, NULL, info_battery},
     {R_INFO, "Encendido", "Uptime", NULL, NULL, 0, 0, NULL, info_uptime},
@@ -235,6 +232,11 @@ static bool draw(uint32_t now, bool force)
             break;
         case R_INFO:
         case R_ACTION:
+            if (!r->info) {  // an action that is just its name: in the buttons' font, which fits more
+                int js = ui_fit(&ui_jersey, 3, 2, WID - 32, label);
+                ui_print(&ui_jersey, js, X0 + 16, y + (ROW - 10 - ui_line_h(&ui_jersey, js)) / 2 + js, label, MS_ORO2);
+                break;
+            }
             ui_print(&ui_vt, 2, X0 + 16, y + 2, label,
                      r->kind != R_ACTION ? MS_CREMA : s_forget_armed && r->action == act_forget ? MS_CORAL : MS_ORO2);
             r->info(buf, sizeof(buf));
@@ -249,7 +251,12 @@ static bool draw(uint32_t now, bool force)
     ui_status_bar();
     const char *title = s_sec < 0 ? TR("Ajustes", "Settings") : TR(ROWS[s_sec].es, ROWS[s_sec].en);
     ui_print_c(&ui_jersey, ui_fit(&ui_jersey, 4, 3, UI_W - 60, title), UI_W / 2, 64, title, MS_ORO, true);
-    if (s_reset_dlg)
+    if (s_dlg == DLG_UPDATE)
+        ui_dialog(TR("Actualizar por WiFi", "Update over Wi-Fi"),
+                  TR("El reloj se reiniciará para buscar una versión nueva. Te preguntará antes de instalarla.",
+                     "The watch will restart to look for a new version. It will ask before installing it."),
+                  TR("Cancelar", "Cancel"), TR("Seguir", "Go on"), UI_BTN_MAIN);
+    if (s_dlg == DLG_RESET)
         ui_dialog(TR("¿Restablecer?", "Reset?"),
                   TR("Los ajustes vuelven a los de fábrica. Se quedan el idioma, los móviles, la red WiFi, las alarmas y los pasos.",
                      "Settings go back to the factory values. The language, phones, Wi-Fi network, alarms and steps stay."),
@@ -266,11 +273,12 @@ static void slide_to(const row_t *r, int x)
 
 static void event(const ui_event_t *e)
 {
-    if (s_reset_dlg) {  // the dialog takes every touch until it is answered
+    if (s_dlg) {  // the dialog takes every touch until it is answered
         if (e->type == EV_TAP) {
             int hit = ui_dialog_hit(e->x, e->y, true);
-            if (hit == 2) settings_reset();
-            if (hit) s_reset_dlg = false;
+            if (hit == 2 && s_dlg == DLG_RESET) settings_reset();
+            if (hit == 2 && s_dlg == DLG_UPDATE) update_request_here(NULL);
+            if (hit) s_dlg = DLG_NONE;
             sys_dirty();
         }
         return;
@@ -327,7 +335,7 @@ static void event(const ui_event_t *e)
 
 static bool back(void)
 {
-    if (s_reset_dlg) return s_reset_dlg = false, true;
+    if (s_dlg) return s_dlg = DLG_NONE, true;
     if (s_sec >= 0) {  // from a section back to the menu
         s_sec = -1;
         s_scroll.offset = 0;

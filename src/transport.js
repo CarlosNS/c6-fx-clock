@@ -1,9 +1,8 @@
-// How the control page talks to the clock (docs/PLAN-bluetooth.md, 3.5). One page, three links:
-//   wifi:    served by the clock itself (Wi-Fi mode): WebSocket for commands, HTTP for JSON
+// How the control page talks to the clock (docs/PLAN-bluetooth.md, 3.5). One page, two links:
 //   ble:     Web Bluetooth from Chrome on a PC or phone (secure origin, e.g. http://localhost)
 //   android: the Android app's WebView; Kotlin owns the Bluetooth link (window.ClockBridge)
 // Every link offers the same calls: start(), send(cmd), request('status'|'faces'|'info'|'alarms'|'files', arg).
-// arg (optional) goes as ?p= over Wi-Fi and after the name over Bluetooth ("get files /Música").
+// arg (optional) goes after the name ("get files /Música").
 // Bluetooth framing (3.2) is the same as tests/clocklib/protocol.py and the app's Framing.kt.
 (function (g) {
   'use strict';
@@ -59,20 +58,6 @@
   }
 
   // Handlers given to start(): onState(connected), onMessage(msg) for everything the clock pushes
-  class WifiLink {
-    constructor() { this.kind = 'wifi'; this.pollMs = 1000; this.ws = null; }
-    start(h) {
-      const open = () => {
-        this.ws = new WebSocket(`ws://${location.host}/ws`);
-        this.ws.onopen = () => h.onState(true);
-        this.ws.onclose = () => { h.onState(false); setTimeout(open, 1000); };
-      };
-      open();
-    }
-    send(s) { if (this.ws && this.ws.readyState === 1) { this.ws.send(s); return true; } return false; }
-    async request(what, arg) { return (await fetch('/' + what + (arg === undefined ? '' : '?p=' + encodeURIComponent(arg)), {cache: 'no-store'})).json(); }
-  }
-
   class WebBleLink {
     constructor() { this.kind = 'ble'; this.pollMs = 5000; this.needsPick = true; this.dev = null; this.cmd = null; this.queue = Promise.resolve(); this.waiters = new Waiters(); }
     // Needs a user gesture: Chrome shows its device chooser
@@ -133,12 +118,9 @@
     request(what, arg) { const p = this.waiters.wait(what, 15000); if (!this.send('get ' + what + (arg === undefined ? '' : ' ' + arg))) { p.catch(() => {}); return Promise.reject(new Error('not connected')); } return p; }
   }
 
-  // The clock serves the page over http:// from its own IP; anything else is Bluetooth
+  // Inside the Android app, its link; anywhere else, Web Bluetooth (the watch has no web server)
   function pick() {
-    if (g.ClockBridge) return new AndroidLink();
-    const q = new URLSearchParams(location.search).get('link');
-    if (q === 'ble' || (q !== 'wifi' && location.protocol !== 'http:') || ['localhost', '127.0.0.1'].includes(location.hostname)) return new WebBleLink();
-    return new WifiLink();
+    return g.ClockBridge ? new AndroidLink() : new WebBleLink();
   }
 
   g.ClockLink = {pick, frame, Reassembler, SVC, CMD, EVT};

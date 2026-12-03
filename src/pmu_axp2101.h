@@ -17,6 +17,9 @@ typedef struct {
 bool pmu_battery(pmu_battery_t *b);
 // Prints the charger's settings and state (console "pmudiag"): read only
 void pmu_diag(void);
+// At boot: turns the charger back on if something left it off (the registers outlive a reset) and
+// sets the charge current (200 mA)
+void pmu_charger_init(void);
 // What started the PMU this time (REG 20h): PMU_ON_* bits, -1 if it does not answer
 #define PMU_ON_KEY 0x01   // the PWR key
 #define PMU_ON_VBUS 0x04  // a USB cable plugged in
@@ -33,3 +36,9 @@ void pmu_pwrkey_init(void);
 #define PMU_PKEY_SHORT 0x08
 #define PMU_VBUS_IN 0x80    // a USB cable was plugged in (not a key: wakes the plug scene at once)
 int pmu_pwrkey_poll(void);
+
+// Raw register access for power measurements (console "pmureg", "battest"); -1 / false on failure
+int pmu_reg(int r);
+bool pmu_reg_write(int r, int v);
+// One reading of the battery voltage ADC in mV, -1 on failure (no status reads around it)
+int pmu_vbat_raw(void);

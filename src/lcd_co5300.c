@@ -313,6 +313,7 @@ void lcd_init(int buffers)
     gpio_set_level(BOARD_LCD_RST, 0);
     vTaskDelay(pdMS_TO_TICKS(20));
     gpio_set_level(BOARD_LCD_RST, 1);
+    gpio_sleep_sel_dis(BOARD_LCD_RST);  // stays high in light sleep instead of floating
     vTaskDelay(pdMS_TO_TICKS(150));
     for (size_t i = 0; i < sizeof(s_init) / sizeof(s_init[0]); i++) {
         const init_cmd_t *c = &s_init[i];

@@ -24,6 +24,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
 #include "sdmmc_cmd.h"
 #include "sys.h"
 #include "ui_icons.h"
@@ -86,14 +87,21 @@ static void load(void)
 
 // ---------------------------------------------------------------- the card (also for the status bar)
 
-// Mounting is shared by the app and the background check (sd_check), one at a time. The result goes to
+// Mounting is shared by the app and the check (sd_check), one at a time. The result goes to
 // g_app.sd_state for the status bar icon: SD_NONE, SD_OK, or SD_BAD (the card answers but its file
 // system cannot be read: unformatted, or a format FatFs does not know).
+// Nothing reads the card on its own (at boot, when the screen comes on): once a card has been talked
+// to it draws about 6 mA until it loses power (measured: 3.5 mA for the whole watch asleep without
+// it, 10 mA with it), while a card nobody has touched since it got power draws next to nothing
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_check_task;
+static bool s_touched;
+
+bool sd_touched(void) { return s_touched; }
 
 static int mount(bool format)
 {
+    s_touched = true;
     esp_vfs_fat_sdmmc_mount_config_t mc = {.format_if_mount_failed = format, .max_files = 4,
                                            .allocation_unit_size = 128 * 1024};  // exFAT: big clusters suit cards
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
@@ -131,13 +139,31 @@ static void check_task(void *arg)
     }
 }
 
+static void lock_init(void)
+{
+    if (s_lock) return;
+    s_lock = xSemaphoreCreateMutex();
+    // its stack in PSRAM: internal RAM is short, and mounting the card never touches the flash
+    xTaskCreatePinnedToCoreWithCaps(check_task, "sd_check", 4096, NULL, 2, &s_check_task, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
+}
+
 void sd_check(void)
 {
-    if (!s_lock) {
-        s_lock = xSemaphoreCreateMutex();
-        xTaskCreate(check_task, "sd_check", 4096, NULL, 2, &s_check_task);
+    lock_init();
+    if (s_check_task) xTaskNotifyGive(s_check_task);
+}
+
+void sd_check_now(void)
+{
+    lock_init();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!s_card) {
+        int st = mount(false);
+        unmount();
+        if (st != g_app.sd_state) sys_dirty();
+        g_app.sd_state = st;
     }
-    xTaskNotifyGive(s_check_task);
+    xSemaphoreGive(s_lock);
 }
 
 // Console "sdinfo": what is on the card (size, partition table, file system), to tell why it does not mount
@@ -156,7 +182,8 @@ void sd_info(void)
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
     static sdmmc_card_t card;
     uint8_t *sec = heap_caps_malloc(512, MALLOC_CAP_DMA);
-    if (sec && sdmmc_host_init() == ESP_OK && sdmmc_host_init_slot(SDMMC_HOST_SLOT_1, &slot) == ESP_OK &&
+    bool host_ok = false, slot_ok = false;
+    if (sec && (host_ok = sdmmc_host_init() == ESP_OK) && (slot_ok = sdmmc_host_init_slot(SDMMC_HOST_SLOT_1, &slot) == ESP_OK) &&
         sdmmc_card_init(&host, &card) == ESP_OK) {
         printf("sdinfo: %s, %.1f GB\n", card.cid.name, (double)card.csd.capacity * card.csd.sector_size / 1e9);
         for (uint32_t lba = 0, i = 0; i < 2; i++) {
@@ -176,7 +203,15 @@ void sd_info(void)
     } else {
         printf("sdinfo: no card answers\n");
     }
-    sdmmc_host_deinit();
+    // Not sdmmc_host_deinit(): it also "resets" the pins of slot 0, never used, whose saved numbers are
+    // all zero, so GPIO0 (BOOT) lost its input and read as held: the screen never slept and the voice
+    // recording started. Free slot 1 only (that also stops the host once no slot is left)
+    if (slot_ok) {
+        sdmmc_host_deinit_slot(SDMMC_HOST_SLOT_1);
+    } else if (host_ok) {
+        sdmmc_host_deinit();
+        gpio_input_enable(BOARD_PIN_BUTTON);
+    }
     free(sec);
     xSemaphoreGive(s_lock);
 }

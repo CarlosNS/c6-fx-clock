@@ -1,5 +1,6 @@
 // "Mis esferas" (full screen, native 410x502): the custom face chosen in the phone app. Each one lives
-// on the microSD in /esferas/<id>/:
+// in the watch's own storage (store.c, the flash) in /esferas/<id>/. They used to be on the microSD,
+// and the first boot with the storage copies them from the card once (custom_migrate):
 //   face.json  {"name":..,"clock":"digital|analog|edge","font":"round|seg|nib|pix|jersey","size":n,
 //               "x":cx,"y":top (digital),"ax":cx,"ay":cy (analog centre),"color":"#rrggbb",
 //               "dx":cx,"dy":top (the date where it was moved; -1 or absent: in its usual place),
@@ -39,10 +40,12 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
 #include "ui.h"
 #include "ui_fonts.h"
 #include "ble.h"
 #include "settings.h"
+#include "store.h"
 #include "sys.h"
 
 #define W FW
@@ -432,16 +435,15 @@ static void entry_free(entry_t *e)
 static bool load_entry(int id, entry_t *e, char *err, size_t errn, size_t max_anim, uint8_t *pool)
 {
     if (id <= 0) return strlcpy(err, TR("elige una en la app", "pick one in the app"), errn), false;
-    if (g_app.sd_state != SD_OK) sd_check();
-    if (!sd_hold(true)) return strlcpy(err, TR("falta la microSD", "no microSD"), errn), false;  // mounted once for both files
+    if (!store_ok()) return strlcpy(err, TR("memoria no disponible", "storage unavailable"), errn), false;
     bool ok = false;
     char path[64];
     size_t len;
     snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
-    char *js = (char *)sd_read_file(path, 8192, &len);
+    char *js = (char *)store_read_file(path, 8192, &len);
     cJSON *j = NULL;
     if (!js) {
-        strlcpy(err, TR("no está en la microSD", "not on the microSD"), errn);
+        strlcpy(err, TR("no está en el reloj", "not on the watch"), errn);
         goto out;
     }
     js[len] = 0;
@@ -490,7 +492,7 @@ static bool load_entry(int id, entry_t *e, char *err, size_t errn, size_t max_an
     size_t pl = strlen(pic);
     snprintf(path, sizeof(path), "/esferas/%d/%.31s", id, pic);
     if (pl > 4 && !strcmp(pic + pl - 4, ".bin")) {
-        e->anim = sd_read_file(path, max_anim, &e->anim_len);
+        e->anim = store_read_file(path, max_anim, &e->anim_len);
         if (!e->anim || e->anim_len < 8 || memcmp(e->anim, "MAN1", 4)) {
             strlcpy(err, TR("animación dañada", "broken animation"), errn);
             goto out;
@@ -498,7 +500,7 @@ static bool load_entry(int id, entry_t *e, char *err, size_t errn, size_t max_an
         e->bytes = e->anim_len;
         f.anim = 1;
     } else {
-        uint8_t *jpg = sd_read_file(path, 1024 * 1024, &len);
+        uint8_t *jpg = store_read_file(path, 1024 * 1024, &len);
         e->still = heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
         bool good = jpg && e->still && jpeg_decode(jpg, len, e->still, W, H, pool);
         free(jpg);
@@ -515,7 +517,6 @@ static bool load_entry(int id, entry_t *e, char *err, size_t errn, size_t max_an
     ok = true;
 out:
     cJSON_Delete(j);
-    sd_hold(false);
     if (!ok) entry_free(e);
     return ok;
 }
@@ -563,7 +564,6 @@ static void loader(void *arg)
     if (!pool) vTaskDelete(NULL);
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        bool held = false;  // the card stays mounted for the whole batch (mounting each time churns internal RAM)
         for (;;) {
             int id = 0, which = -1;
             xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -572,17 +572,16 @@ static void loader(void *arg)
             uint32_t gen = s_gen;
             xSemaphoreGive(s_lock);
             if (!id) break;
-            if (!held) held = sd_hold(true);
             entry_t e = {0};
             char err[48] = "";
             uint32_t t0 = now_ms();
             bool ok = false;
-            // A read can fail for a moment when internal RAM runs short (the card driver needs a little of
-            // it for each read, and the faces and Bluetooth use it too): try again before giving up
+            // A read can fail for a moment when PSRAM runs short (an animation is up to 3 MB): try again
+            // before giving up
             for (int tries = 0; tries < 4 && !ok; tries++) {
                 if (tries) vTaskDelay(pdMS_TO_TICKS(150));
                 ok = load_entry(id, &e, err, sizeof(err), which == 0 ? ANIM_MAX : PREFETCH_MAX, pool);
-                if (!ok && g_app.sd_state != SD_OK) break;  // no card: no use
+                if (!ok && !store_ok()) break;  // no storage: no use
             }
             ESP_LOGI(TAG, "%s %d \"%s\" in %u ms%s (internal RAM %u, largest %u)", which == 0 ? "loaded" : "preloaded", id,
                      ok ? e.face.name : "", (unsigned)(now_ms() - t0), ok ? "" : " (failed)",
@@ -601,7 +600,6 @@ static void loader(void *arg)
                 for (int k = 1; k < QUEUE_N; k++) s_queue[k] = 0;
             xSemaphoreGive(s_lock);
         }
-        if (held) sd_hold(false);
     }
 }
 
@@ -609,7 +607,8 @@ static void loader_init(void)
 {
     if (s_task) return;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
-    // its stack in PSRAM: internal RAM is short while Bluetooth runs, and the task never writes the flash
+    // its stack in PSRAM: internal RAM is short while Bluetooth runs. It never touches the flash itself:
+    // store.c reads the files in its own task
     const size_t stack = 8192;
     static StaticTask_t tcb;
     static StackType_t *st;
@@ -870,7 +869,7 @@ void custom_render(uint16_t *fb, uint32_t t, uint32_t dt)
 bool custom_command(const char *cmd)
 {
     int id;
-    if (strcmp(cmd, "cust list") == 0) {  // {"t":"cust","sd":"ok|none|bad","list":[{"id":3,"name":"Playa"}],"sel":3}
+    if (strcmp(cmd, "cust list") == 0) {  // the list as JSON, see custom_list_json() below
         static char buf[3072];
         size_t n = custom_list_json(buf, sizeof(buf));
         if (n) ble_send_json(buf);
@@ -895,7 +894,7 @@ bool custom_command(const char *cmd)
     if (sscanf(cmd, "cust del %d", &id) == 1) {
         char path[32];
         snprintf(path, sizeof(path), "/esferas/%d", id);
-        sd_remove_dir(path);
+        store_remove_dir(path);
         custom_list_dirty();
         if (g_app.cust == id) settings_set("cust", 0);
         again();
@@ -910,14 +909,14 @@ bool custom_command(const char *cmd)
 
 // The list as last read, for a swipe on the face (reading every face.json each time would be slow)
 static int custom_read(int *ids, char (*names)[32], int max);
-static int s_c_n = -1, s_c_sd, s_c_ids[24];
+static int s_c_n = -1, s_c_ids[24];
 static char s_c_names[24][32];
 
 void custom_list_dirty(void) { s_c_n = -1; }
 
 int custom_list_cached(const int **ids, const char (**names)[32])
 {
-    if (s_c_n < 0 || s_c_sd != g_app.sd_state) custom_list(NULL, NULL, 0);
+    if (s_c_n < 0) custom_list(NULL, NULL, 0);
     *ids = s_c_ids;
     *names = (const char(*)[32])s_c_names;
     return s_c_n;
@@ -926,33 +925,41 @@ int custom_list_cached(const int **ids, const char (**names)[32])
 int custom_list(int *ids, char (*names)[32], int max)
 {
     int n = custom_read(s_c_ids, s_c_names, 24);
-    s_c_n = n, s_c_sd = g_app.sd_state;
+    s_c_n = n;
     if (n > max) n = max;
     if (ids) memcpy(ids, s_c_ids, n * sizeof(int));
     if (names) memcpy(names, s_c_names, n * 32);
     return n;
 }
 
+// The name in a face's face.json ("" if it has none, NULL if it is not a face: no settings yet,
+// still arriving, or broken); free() it
+static char *face_name(int id)
+{
+    char path[48];
+    size_t len;
+    snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
+    char *js = (char *)store_read_file(path, 8192, &len);
+    if (!js) return NULL;
+    cJSON *j = cJSON_Parse(js);
+    const char *v = j ? cJSON_GetStringValue(cJSON_GetObjectItem(j, "name")) : NULL;
+    char *out = strdup(v ? v : "");
+    cJSON_Delete(j);
+    free(js);
+    return out;
+}
+
 static int custom_read(int *ids, char (*names)[32], int max)
 {
-    if (g_app.sd_state != SD_OK) sd_check();
-    if (g_app.sd_state != SD_OK) return 0;
     static char dirs[24][16];
-    int count = sd_list_names("/esferas", dirs, 24), n = 0;
+    int count = store_list_names("/esferas", dirs, 24), n = 0;
     for (int i = 0; i < count && n < max; i++) {
         int id = atoi(dirs[i]);
         if (id <= 0 || id == CUSTOM_TRY_ID) continue;  // not the editor's trial
-        char path[48];
-        size_t len;
-        snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
-        char *js = (char *)sd_read_file(path, 8192, &len);
-        if (!js) continue;  // no settings yet: not a face (still arriving, or broken)
-        js[len] = 0;
-        cJSON *j = cJSON_Parse(js);
-        const char *v = j ? cJSON_GetStringValue(cJSON_GetObjectItem(j, "name")) : NULL;
-        snprintf(names[n], 32, "%s", v && *v ? v : "Sin nombre");
-        cJSON_Delete(j);
-        free(js);
+        char *nm = face_name(id);
+        if (!nm) continue;
+        snprintf(names[n], 32, "%s", *nm ? nm : "Sin nombre");
+        free(nm);
         ids[n++] = id;
     }
     // in order of their number, as the phone lists them
@@ -967,33 +974,109 @@ static int custom_read(int *ids, char (*names)[32], int max)
     return n;
 }
 
+// {"t":"cust","st":"ok","free":B,"total":B,"sel":3,"list":[{"id":3,"name":"Playa","size":B}]}. free is
+// what a new file may take (store.h). "sd" says the same as "st", for the app versions from when the
+// faces were on the microSD (they only offered saving with "sd":"ok")
 size_t custom_list_json(char *buf, size_t size)
 {
-    if (g_app.sd_state != SD_OK) sd_check();
-    size_t n = snprintf(buf, size, "{\"t\":\"cust\",\"sd\":\"%s\",\"sel\":%d,\"list\":[",
-                        g_app.sd_state == SD_OK ? "ok" : g_app.sd_state == SD_BAD ? "bad" : "none", g_app.cust);
+    uint32_t total = 0, free_b = 0;
+    bool ok = store_space(&total, &free_b);
+    size_t n = snprintf(buf, size, "{\"t\":\"cust\",\"st\":\"%s\",\"sd\":\"%s\",\"free\":%lu,\"total\":%lu,\"sel\":%d,\"list\":[",
+                        ok ? "ok" : "bad", ok ? "ok" : "bad", (unsigned long)free_b, (unsigned long)total, g_app.cust);
     static char names[24][16];
-    int count = g_app.sd_state == SD_OK ? sd_list_names("/esferas", names, 24) : 0;
+    int count = ok ? store_list_names("/esferas", names, 24) : 0;
     int first = 1;
-    for (int i = 0; i < count && n + 80 < size; i++) {
+    for (int i = 0; i < count && n + 100 < size; i++) {
         int id = atoi(names[i]);
         if (id <= 0 || id == CUSTOM_TRY_ID) continue;  // not the editor's trial
-        char path[48], nm[48] = "";
-        size_t len;
-        snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
-        char *js = (char *)sd_read_file(path, 8192, &len);
-        if (js) {
-            js[len] = 0;
-            cJSON *j = cJSON_Parse(js);
-            const char *v = j ? cJSON_GetStringValue(cJSON_GetObjectItem(j, "name")) : NULL;
-            for (int k = 0, o = 0; v && v[k] && o < (int)sizeof(nm) - 2; k++)  // JSON-safe
-                if (v[k] != '"' && v[k] != '\\' && (uint8_t)v[k] >= 32) nm[o++] = v[k], nm[o] = 0;
-            cJSON_Delete(j);
-            free(js);
-        }
-        n += snprintf(buf + n, size - n, "%s{\"id\":%d,\"name\":\"%s\"}", first ? "" : ",", id, nm);
+        char path[32], nm[48] = "";
+        char *v = face_name(id);
+        for (int k = 0, o = 0; v && v[k] && o < (int)sizeof(nm) - 2; k++)  // JSON-safe
+            if (v[k] != '"' && v[k] != '\\' && (uint8_t)v[k] >= 32) nm[o++] = v[k], nm[o] = 0;
+        free(v);
+        snprintf(path, sizeof(path), "/esferas/%d", id);
+        n += snprintf(buf + n, size - n, "%s{\"id\":%d,\"name\":\"%s\",\"size\":%lu}", first ? "" : ",", id, nm,
+                      (unsigned long)store_size(path));
         first = 0;
     }
     if (n + 3 < size) n += snprintf(buf + n, size - n, "]}");
     return n < size ? n : 0;
+}
+
+// ---------------------------------------------------------------- from the microSD, once
+
+// The faces that were on the microSD into the storage, once (the first boot that has it): their
+// face.json and the pictures it names, which is all the watch uses. The card is left as it was. Done
+// in a task of its own at low priority, after the boot; it reads the card, so it costs the ~6 mA of a
+// card that has been talked to until the watch is switched off (app_files.c). Done is a file in the
+// storage, MIGRATED (not NVS: this task's stack is in PSRAM, and writing NVS needs an internal one).
+#define MIGRATED "/.migrated"
+static void migrate_task(void *arg)
+{
+    {
+        static char dirs[24][16];
+        int count = sd_list_names("/esferas", dirs, 24), faces = 0;  // 0 without a card
+        bool all = true;
+        for (int i = 0; i < count; i++) {
+            int id = atoi(dirs[i]);
+            if (id <= 0 || id == CUSTOM_TRY_ID) continue;
+            char path[64];
+            size_t len;
+            snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
+            char *js = (char *)sd_read_file(path, 8192, &len);
+            if (!js) continue;  // not a face
+            js[len] = 0;
+            snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
+            if (store_size(path)) {  // already there (sent again by the app): the storage's is newer
+                free(js);
+                continue;
+            }
+            cJSON *j = cJSON_Parse(js);
+            if (!j) {  // empty or cut short (a transfer that broke off): it was no face on the card either
+                ESP_LOGW(TAG, "face %d: face.json unreadable (%u bytes), left out", id, (unsigned)len);
+                free(js);
+                continue;
+            }
+            bool ok = true;
+            cJSON *sl = j ? cJSON_GetObjectItem(j, "slots") : NULL;
+            int npics = cJSON_IsArray(sl) ? cJSON_GetArraySize(sl) : 0;
+            for (int k = 0; ok && k < (npics ? npics : 1); k++) {
+                const char *pic = npics ? cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetArrayItem(sl, k), "pic"))
+                                        : (cJSON_GetObjectItem(j, "anim") && cJSON_GetObjectItem(j, "anim")->valueint ? "anim.bin" : "bg.jpg");
+                if (!pic || strchr(pic, '/')) continue;
+                snprintf(path, sizeof(path), "/esferas/%d/%.31s", id, pic);
+                uint8_t *data = sd_read_file(path, 4 * 1024 * 1024, &len);
+                uint32_t free_b = 0;
+                ok = data && store_space(NULL, &free_b) && len < free_b && store_write_file(path, data, len);
+                if (!ok) ESP_LOGW(TAG, "%s: %s (%u bytes, %lu free)", path, data ? "not stored" : "not read", data ? (unsigned)len : 0,
+                                  (unsigned long)free_b);
+                free(data);
+            }
+            snprintf(path, sizeof(path), "/esferas/%d/face.json", id);
+            if (ok) ok = store_write_file(path, js, strlen(js));  // last: only then is it listed
+            ESP_LOGI(TAG, "face %d from the microSD: %s", id, ok ? "copied" : "failed");
+            if (!ok) {  // a part of it would be no use
+                snprintf(path, sizeof(path), "/esferas/%d", id);
+                store_remove_dir(path);
+                all = false;
+            }
+            faces += ok;
+            cJSON_Delete(j);
+            free(js);
+        }
+        if (all) store_write_file(MIGRATED, "1", 1);  // (a failure, likely no room, is tried again at the next boot)
+        if (faces) {
+            custom_list_dirty();
+            again();
+            sys_dirty();
+        }
+    }
+    vTaskDelete(NULL);
+}
+
+void custom_migrate(void)
+{
+    if (!store_ok() || store_size(MIGRATED)) return;
+    // stack in PSRAM: internal RAM is short; the card and the storage (store.c's task) do the I/O
+    xTaskCreatePinnedToCoreWithCaps(migrate_task, "custmig", 4096, NULL, 1, NULL, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
 }

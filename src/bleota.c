@@ -16,12 +16,14 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "fx.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "host/ble_att.h"
 #include "ota.h"
+#include "store.h"
 #include "sys.h"
 #include "ui_icons.h"
 #include "update.h"
@@ -42,11 +44,11 @@ static StreamBufferHandle_t s_sb;
 static size_t s_size;
 static volatile size_t s_rx, s_written;  // bytes received from the phone / written to flash
 static char s_sha[65], s_version[32], s_from[32], s_fail[64];
-// File mode ("file begin"): the same transfer, kept in PSRAM and written to the microSD at the end
+// File mode ("file begin"): the same transfer into the watch's storage (store.h), written as it comes
+// to <path>.part and put in place once its hash checks
 #define FILE_MAX (3 * 1024 * 1024)
 static bool s_file;
 static char s_path[96];
-static uint8_t *s_fbuf;
 
 // The stream buffer between the host task and the transfer loop: made once and reused (emptied at each start).
 // It is never deleted: ESP-IDF 5.5.0's vStreamBufferDeleteWithCaps() deletes it as a semaphore and then
@@ -75,6 +77,14 @@ static void send_err(const char *msg)
 {
     char extra[96];
     snprintf(extra, sizeof(extra), ",\"msg\":\"%s\"", msg);
+    send_state("err", extra);
+}
+
+// A file that does not fit: the reason the app shows, and the room there is ("code":"space")
+static void send_no_room(uint32_t free_b)
+{
+    char extra[128];
+    snprintf(extra, sizeof(extra), ",\"msg\":\"no queda espacio en el reloj\",\"code\":\"space\",\"free\":%lu", (unsigned long)free_b);
     send_state("err", extra);
 }
 
@@ -220,20 +230,17 @@ static void fail(const char *state, const char *why)
 // image, 4 KB of stack overflowed there)
 static void transfer(void)
 {
-    // a file is gathered straight into its PSRAM buffer; firmware goes to flash through a stage, internal
-    // when there is a block for it (from PSRAM esp_flash writes 32 bytes at a time: slower, still works)
-    uint8_t *stage = NULL;
-    if (!s_file) {
-        stage = heap_caps_malloc(STAGE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-        if (!stage) stage = heap_caps_malloc(STAGE, MALLOC_CAP_SPIRAM);
-    }
+    // firmware and files go to flash through a stage, internal when there is a block for it (from PSRAM
+    // esp_flash writes 32 bytes at a time: slower, still works)
+    uint8_t *stage = heap_caps_malloc(STAGE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!stage) stage = heap_caps_malloc(STAGE, MALLOC_CAP_SPIRAM);
     bool file_done = false;
     sha256_t sha;
     sha_init(&sha);
     size_t fill = 0, last_ack = 0;
     int64_t last_data = esp_timer_get_time();
     const char *msg = NULL;
-    bool ok = s_file || stage != NULL;
+    bool ok = stage != NULL;
     if (!ok) fail("bad_image", "sin memoria");
     while (ok && s_written < s_size) {
         if (s_cancel) {
@@ -243,8 +250,7 @@ static void transfer(void)
         }
         size_t want = STAGE - fill;
         if (want > s_size - s_written - fill) want = s_size - s_written - fill;
-        uint8_t *dst = s_file ? s_fbuf + s_written : stage;
-        size_t n = xStreamBufferReceive(s_sb, dst + fill, want, pdMS_TO_TICKS(500));
+        size_t n = xStreamBufferReceive(s_sb, stage + fill, want, pdMS_TO_TICKS(500));
         int64_t now = esp_timer_get_time();
         if (!n) {
             if (now - last_data > IDLE_LIMIT_US) {
@@ -256,7 +262,15 @@ static void transfer(void)
         last_data = now;
         fill += n;
         if (fill < STAGE && s_written + fill < s_size) continue;
-        sha_update(&sha, dst, fill);
+        sha_update(&sha, stage, fill);
+        if (s_file && !store_stream_write(stage, fill)) {
+            uint32_t free_b = 0;
+            store_space(NULL, &free_b);
+            ESP_LOGW(TAG, "Storage write failed at %u (%lu free)", (unsigned)s_written, (unsigned long)free_b);
+            fail("", free_b < STAGE ? "no queda espacio en el reloj" : "no se pudo guardar en el reloj");
+            ok = false;
+            break;
+        }
         if (!s_file && ota_write(stage, fill, &msg) != ESP_OK) {  // ota.c aborts on error
             fail("bad_image", msg ? msg : "error al escribir");
             ok = false;
@@ -279,7 +293,7 @@ static void transfer(void)
         for (int i = 0; i < 32; i++) sprintf(hex + 2 * i, "%02x", digest[i]);
         if (strcasecmp(hex, s_sha) != 0) fail("bad_image", "la imagen llegó dañada");
         else if (s_file) {
-            if (!sd_write_file(s_path, s_fbuf, s_size)) fail("", "no se pudo guardar en la microSD");
+            if (!store_stream_end(true)) fail("", "no se pudo guardar en el reloj");
             else {
                 ESP_LOGI(TAG, "File %s saved (%u bytes)", s_path, (unsigned)s_size);
                 file_done = true;  // said once everything is put away (below)
@@ -299,9 +313,10 @@ static void transfer(void)
     // as it hears it, and that transfer's buffers must not be the ones freed here
     free(stage);
     s_sb = NULL;
-    if (s_file) sd_hold(false);
-    free(s_fbuf);
-    s_fbuf = NULL;
+    if (s_file) {
+        store_stream_end(false);  // a failed one is dropped (after the put-away above, nothing to do)
+        if (!strncmp(s_path, "/esferas/", 9)) custom_list_dirty();
+    }
     s_file = false;
     s_state = ST_IDLE;
     if (file_done) ble_send_json("{\"t\":\"file\",\"st\":\"done\"}");
@@ -342,7 +357,8 @@ static void begin(const char *args)
     transfer();
 }
 
-// "file begin <size> <sha256 hex> <path>": a file for the microSD (custom faces), only under /esferas/
+// "file begin <size> <sha256 hex> <path>": a file for the watch's storage (custom faces), only under
+// /esferas/. Refused at once when it does not fit ("code":"space")
 static void begin_file(const char *args)
 {
     unsigned size = 0;
@@ -358,19 +374,23 @@ static void begin_file(const char *args)
         s_file = false;
         return;
     }
-    // the card first, while there is internal RAM to mount it; it stays mounted until the end
-    if (!sd_hold(true)) {
-        send_err("el reloj no tiene microSD");
+    uint32_t free_b = 0;
+    if (!store_space(NULL, &free_b)) {
+        send_err("la memoria del reloj no funciona");
         s_file = false;
         return;
     }
-    s_fbuf = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
-    s_sb = s_fbuf ? sb_get() : NULL;
-    if (!s_sb) {
-        free(s_fbuf);
-        s_fbuf = NULL;
-        sd_hold(false);
-        send_err("sin memoria");
+    // the old file stays until the new one is complete: both must fit for a while
+    if (size > free_b) {
+        ESP_LOGW(TAG, "No room for %s: %u bytes, %lu free", path, size, (unsigned long)free_b);
+        send_no_room(free_b);
+        s_file = false;
+        return;
+    }
+    s_sb = sb_get();
+    if (!s_sb || !store_stream_begin(path)) {
+        send_err(s_sb ? "no se pudo guardar en el reloj" : "sin memoria");
+        s_sb = NULL;
         s_file = false;
         return;
     }

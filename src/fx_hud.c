@@ -1,5 +1,5 @@
 // Sci-fi HUD (full screen, wide canvas, portrait): time on top, telemetry, then the seconds ring with rotating arcs, 7-segment time over "ghost" segments,
-// live telemetry (chip temperature, Wi-Fi signal, uptime), sweep line, scanlines and a glitch
+// live telemetry (chip temperature, battery, uptime), sweep line, scanlines and a glitch
 // burst when the minute changes.
 #include <stdio.h>
 #include <string.h>
@@ -7,7 +7,6 @@
 #include "control.h"
 #include "driver/temperature_sensor.h"
 #include "esp_timer.h"
-#include "esp_wifi.h"
 #include "fx.h"
 #include "gfx.h"
 
@@ -18,7 +17,6 @@
 
 static temperature_sensor_handle_t s_temp;
 static float s_temp_c;
-static int s_rssi;
 static uint32_t s_last_read, s_glitch_until;
 static int s_last_min = -1;
 
@@ -63,8 +61,6 @@ void hud_render(uint16_t *fb, uint32_t t, uint32_t dt)
     if (now - s_last_read > 2000 || s_last_read == 0) {
         s_last_read = now;
         if (s_temp) temperature_sensor_get_celsius(s_temp, &s_temp_c);
-        wifi_ap_record_t ap;
-        s_rssi = esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : 0;
     }
     if (g_now.valid && g_now.m != s_last_min) {
         if (s_last_min >= 0) s_glitch_until = now + 600;
@@ -123,25 +119,26 @@ void hud_render(uint16_t *fb, uint32_t t, uint32_t dt)
     gfx_fill_rect(fb, px, 104, 2, 5, cy);
     gfx_fill_rect(fb, px + pw - 2, 104, 2, 5, cy);
 
-    static const char *labels[] = {"FECHA", "TEMP", "WIFI", "UPTIME"};
+    static const char *labels[] = {"FECHA", "TEMP", "BAT", "UPTIME"};
     char vals[4][24];
     if (g_now.valid) snprintf(vals[0], 24, "%02d.%02d.%04d", g_now.day, g_now.mon, g_now.year);
     else strcpy(vals[0], "SIN SYNC");
     snprintf(vals[1], 24, "%.1f C", s_temp_c);
-    if (s_rssi) snprintf(vals[2], 24, "%d dBm", s_rssi);
-    else strcpy(vals[2], "AP LOCAL");
+    int bat = g_app.bat_pct;
+    if (bat >= 0) snprintf(vals[2], 24, "%d %%", bat);
+    else strcpy(vals[2], "--");
     uint32_t up = now / 1000;
     snprintf(vals[3], 24, "%02lu:%02lu:%02lu", (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
     for (int i = 0; i < 4; i++) {
         gfx_text(fb, px + 8, 114 + i * 12, labels[i], cyd, 1);
-        gfx_text(fb, px + 62, 114 + i * 12, vals[i], i == 1 && s_temp_c > 60 ? orange : cy, 1);
+        gfx_text(fb, px + 62, 114 + i * 12, vals[i], (i == 1 && s_temp_c > 60) || (i == 2 && bat >= 0 && bat <= 15) ? orange : cy, 1);
     }
 
-    // Signal-strength style bars driven by the Wi-Fi RSSI, with a little live jitter
-    int level = s_rssi ? (s_rssi + 95) * 16 / 55 : 6;
+    // Level bars driven by the battery, with a little live jitter
+    int level = bat >= 0 ? (bat * 16 + 50) / 100 : 6;
     for (int i = 0; i < 16; i++) {
         int h = 3 + (sin_u8[(uint8_t)(t / 9 + i * 23)] >> 5);
-        uint16_t c = i < level ? (i > 12 ? orange : cy) : cydd;
+        uint16_t c = i < level ? (level <= 3 ? orange : cy) : cydd;  // orange when it runs low
         gfx_fill_rect(fb, px + 6 + i * 9, 174 - h, 6, h, c);
     }
 

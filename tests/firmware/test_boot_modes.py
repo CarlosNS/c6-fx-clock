@@ -1,15 +1,15 @@
 """Phase 1: boot modes (docs/PLAN-bluetooth.md, section 2), driven over the serial console.
 
-The tests run in order: the normal boot, UPDATE (returns by itself) and back. Wi-Fi and Bluetooth run
-together in the normal modes ("ble" and "wifi" are the same). The module leaves the watch in "wifi".
+The tests run in order: the normal boot and UPDATE (returns by itself). The normal mode is Bluetooth only
+("ble" and "wifi" are old names for the same thing); Wi-Fi only exists in UPDATE. The module leaves the
+watch in the normal mode.
 Run with:  pytest -m phase1
 """
 import re
 
 import pytest
 
-from clocklib import fx_count
-from clocklib.board import SerialSession, http_json, wait_http
+from clocklib.board import SerialSession
 
 pytestmark = pytest.mark.phase1
 
@@ -17,15 +17,15 @@ PANIC = re.compile(r"abort\(\)|Guru Meditation|Backtrace:")
 
 
 @pytest.fixture(scope="module")
-def console(serial_port, host):
+def console(serial_port):
     s = SerialSession(serial_port)
     s.read_until(r"Boot mode: (\w+)", 20)
     yield s
-    # Whatever happened, leave the clock as it was: in Wi-Fi mode
+    # Whatever happened, leave the clock in the normal mode
     try:
-        if not re.findall(r"Boot mode: (\w+)", s.text)[-1] == "wifi":
-            s.send("mode wifi")
-            s.read_until(r"Boot mode: wifi", 30, s.mark())
+        if re.findall(r"Boot mode: (\w+)", s.text)[-1] not in ("ble", "wifi"):
+            s.send("mode ble")
+            s.read_until(r"Boot mode: ble", 30, s.mark())
     finally:
         s.close()
 
@@ -79,10 +79,3 @@ def test_update_mode_cannot_trap_the_clock(console):
     m = console.read_until(r"Boot mode: (\w+)", 30, console.mark())
     assert m.group(1) == "ble"
 
-
-def test_back_to_wifi_keeps_the_web(console, host):
-    log = switch(console, "wifi")
-    assert log.startswith("Boot mode: wifi")
-    st = wait_http(host, 180)
-    assert st["mode"] == "wifi"
-    assert len(http_json(host, "/faces")["faces"]) == fx_count()

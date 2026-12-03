@@ -75,6 +75,14 @@ static volatile bool s_running;  // host stack up (BLE boot mode)
 
 bool ble_connected(void) { return s_conn != BLE_HS_CONN_HANDLE_NONE; }
 
+// Traffic with the phone since the last look (batlog.c, every 5 minutes): what wakes the chip
+static volatile uint32_t s_rx_count, s_tx_count;
+void ble_activity(uint32_t *rx, uint32_t *tx)
+{
+    *rx = s_rx_count, *tx = s_tx_count;
+    s_rx_count = s_tx_count = 0;
+}
+
 // Paired with the passkey shown on the screen (encrypted and authenticated, protects against a
 // man in the middle). Only such links may send commands or receive anything.
 static bool link_secure(uint16_t conn)
@@ -104,6 +112,7 @@ static void send_msg_locked(const char *json, size_t len)
 {
     uint16_t conn = s_conn;
     if (conn == BLE_HS_CONN_HANDLE_NONE || !s_subscribed || !link_secure(conn)) return;
+    s_tx_count++;
     int chunk = ble_att_mtu(conn) - 3 - 1;  // ATT header and our frame header
     if (chunk < 19) chunk = 19;
     uint8_t id = s_msg_id++ & 0x3F;
@@ -176,13 +185,15 @@ static void pace_check(void *arg)
 
 void ble_link_pace(bool screen_on)
 {
-    // Screen off: talk to the phone every 0.4-0.5 s (each connection event wakes the radio and the
-    // chip); screen on: every 30-50 ms, so the music and call buttons answer at once. The phone may
-    // pick other values (the app asks for its own when its page is open).
+    // Screen off: talk to the phone every 0.4-0.5 s, and the watch may skip two events in three when
+    // it has nothing to send (peripheral latency 2: each event it keeps wakes the radio and the chip;
+    // what the phone sends waits at most ~1.5 s). Screen on: every 30-50 ms, so the music and call
+    // buttons answer at once. The phone may pick other values (the app asks for its own when its page
+    // is open).
     uint16_t conn = s_conn;
     if (conn == BLE_HS_CONN_HANDLE_NONE || bleota_busy()) return;
     struct ble_gap_upd_params p = screen_on ? (struct ble_gap_upd_params){.itvl_min = 24, .itvl_max = 40, .latency = 0, .supervision_timeout = 400}
-                                            : (struct ble_gap_upd_params){.itvl_min = 320, .itvl_max = 400, .latency = 0, .supervision_timeout = 600};
+                                            : (struct ble_gap_upd_params){.itvl_min = 320, .itvl_max = 400, .latency = 2, .supervision_timeout = 600};
     ble_gap_update_params(conn, &p);
 }
 
@@ -419,6 +430,7 @@ static int clock_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctx
     if (ble_hs_mbuf_to_flat(ctxt->om, c.text, CMD_MAX, &n) != 0) return BLE_ATT_ERR_UNLIKELY;
     c.text[n] = 0;
     if (!n) return 0;
+    s_rx_count++;
     // During a transfer the worker is busy receiving it (bleota.c): a cancel cannot wait in the queue
     if (bleota_busy() && (strcmp(c.text, "ota abort") == 0 || strcmp(c.text, "file abort") == 0)) {
         bleota_command(c.text);  // only raises a flag

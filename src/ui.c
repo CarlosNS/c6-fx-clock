@@ -435,10 +435,8 @@ void ui_icon(const char *const rows[16], int x, int y, int scale)
 static const char *const BT_RUNE[11] = {"...#...", "...##..", ".#.#.#.", "..###..", "...#...", "..###..",
                                        ".#.#.#.", "...##..", "...#...", ".......", "......."};
 
-// microSD (the corner cut at the top right), the same with a "!" when it cannot be read, and the USB
+// The microSD (the corner cut at the top right), the same with a "!" when it cannot be read, and the USB
 // trident; 7 x 9 like the Bluetooth rune, in 3 px blocks
-static const char *const WIFI_RUNE[11] = {".......", ".#####.", "#.....#", "..###..", ".#...#.", ".......",
-                                          "...#...", "...#...", ".......", ".......", "......."};
 static const char *const SD_RUNE[11] = {"####...", "#...#..", "#.#.##.", "#.....#", "#.....#", "#.....#",
                                         "#.....#", "#.....#", "#######", ".......", "......."};
 static const char *const SD_BAD_RUNE[11] = {"####...", "#...#..", "#..#.#.", "#..#..#", "#..#..#", "#.....#",
@@ -459,7 +457,7 @@ void ui_status_bar(void)
     clock_hhmm(t, true);
     // The top edge is straight only between the rounded corners: keep everything inside x 70..340
     ui_print_c(&ui_jersey, 3, UI_W / 2, 14, t, MS_CREMA, true);
-    // Left of the time: Bluetooth, then the Wi-Fi, the microSD and a USB data link when there are. They
+    // Left of the time: Bluetooth, then the microSD and a USB data link when there are. They
     // end just before the time; at y 26 the rounded corner leaves everything from x ~50 visible.
     // Bluetooth blinks while the watch looks for the phone (the main loop redraws twice a second then)
     const char *const *icons[4];
@@ -467,7 +465,6 @@ void ui_status_bar(void)
     int n = 0;
     bool bt_dark = !g_app.phone_linked && (esp_timer_get_time() / 500000) % 2;
     icons[n] = BT_RUNE, cols[n++] = g_app.phone_linked ? MS_VERDE : bt_dark ? 0 : MS_GRIS;
-    if (g_app.sta_ip[0]) icons[n] = WIFI_RUNE, cols[n++] = MS_VERDE;
     if (g_app.sd_state == SD_OK) icons[n] = SD_RUNE, cols[n++] = MS_CREMA;
     else if (g_app.sd_state == SD_BAD) icons[n] = SD_BAD_RUNE, cols[n++] = MS_CORAL;
     if (g_app.usb_data) icons[n] = USB_RUNE, cols[n++] = MS_VERDE;

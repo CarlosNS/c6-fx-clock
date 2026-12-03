@@ -14,28 +14,30 @@
 
 ## La hora y el tiempo
 
-**El reloj no tiene la hora.** Su reloj de hardware la guarda mientras quede algo de batería. Si se agotó del todo, la recupera en cuanto se conecta el móvil (al abrir la app o al acercarlo, con Android 12+) o internet por WiFi.
+**El reloj no tiene la hora.** Su reloj de hardware la guarda mientras quede algo de batería. Si se agotó del todo, la recupera en cuanto se conecta el móvil (al abrir la app o al acercarlo, con Android 12+) o al actualizar por WiFi.
 
 **La app se desconecta con la app cerrada, o desaparece el aviso «Marea conectado».** El sistema está matando la app en segundo plano. Sigue los pasos de *Dejar que funcione en segundo plano* en [[App Android]]; en Xiaomi/HyperOS son imprescindibles el **Inicio automático** y la batería **Sin restricciones**. *Ajustes → Avanzado* dice cuándo fue la última sincronización.
 
 **El reloj no muestra la música o no avisa de las llamadas.** Hace falta el permiso de leer notificaciones: *Ajustes → Móvil y conexión → Música y llamadas → Permitir*. Si Android responde «Se ha denegado el acceso», primero *Ajustes → Aplicaciones → Marea → ⋮ → Permitir ajustes restringidos* (ver [[App Android]]). Si ya está dado y no va, quítalo y vuelve a darlo (algunos móviles lo desactivan al actualizar la app). Las llamadas no suenan con *No molestar*.
 
-**La esfera Tiempo no tiene datos.** Necesita internet en el móvil o en el reloj (por WiFi). La ciudad se elige en los ajustes de la propia esfera.
+**La esfera Tiempo no tiene datos.** Lo trae el móvil: necesita la app conectada y con internet. La ciudad se elige en los ajustes de la propia esfera.
 
-## WiFi
+## WiFi (al actualizar sin el móvil)
+
+El reloj solo usa el WiFi en *Ajustes → Sistema → Actualizar por WiFi*.
 
 **No se conecta a mi red.**
 - El reloj solo usa **2,4 GHz**: una red solo de 5 GHz no sirve.
-- Revisa nombre y contraseña en *Conexión*; distingue mayúsculas.
-- Mientras no tiene ninguna red, el reloj crea la suya, `Marea` (clave `mareamarea`, página en `192.168.4.1`).
+- Si la clave está mal, el reloj lo dice y deja corregirla; distingue mayúsculas (la tecla de las mayúsculas del teclado de la pantalla dice *ABC*). Con el ojo se ve lo escrito.
+- Si no la encuentra, enseña las redes de alrededor; *Buscar* vuelve a mirar. Una red oculta se escribe en *Otra red…*.
 
-**En una red mallada (varios puntos de acceso) conecta pero no tiene IP.** Algunos nodos aceptan la conexión y no dan dirección. El reloj lo detecta a los 20 s y se pasa al siguiente nodo más fuerte de la misma red; dale un minuto.
+**En una red mallada (varios puntos de acceso) conecta pero no sigue.** Algunos nodos aceptan la conexión y no dan dirección. El reloj lo detecta a los 10 s y se pasa a otro nodo de la misma red; dale un minuto.
 
-**No resuelve nombres (no hay hora ni tiempo aunque está conectado).** Usa DNS públicos (1.1.1.1 y 8.8.8.8) precisamente porque algunos routers rechazan sus consultas; si tu red bloquea DNS externos, ese es el problema.
+**No resuelve nombres (dice «Sin internet» aunque está conectado).** Usa DNS públicos (1.1.1.1 y 8.8.8.8) precisamente porque algunos routers rechazan sus consultas; si tu red bloquea DNS externos, ese es el problema.
 
 ## Actualizaciones
 
-**«No pudo conectarse a su red WiFi».** Guarda la red en *Conexión*. Ver la tabla completa de resultados en [[Actualizaciones]].
+**«No pudo conectarse a su red WiFi».** Lo dicen los relojes anteriores a la 3.0.0-beta.6, que se actualizan con su WiFi: guarda la red en la app (*Ajustes → Móvil y conexión*). Ver la tabla completa de resultados en [[Actualizaciones]].
 
 **La app no se actualiza.** La primera vez Android pide permitir que Marea instale apps («Permitir de esta fuente»): actívalo, vuelve y pulsa otra vez. Si dice que la firma no coincide, la app instalada se compiló con otra clave: desinstálala e instala la de las releases (habrá que emparejar de nuevo).
 

@@ -38,6 +38,7 @@ void board_init(void)
     gpio_set_level(BOARD_TOUCH_RST, 0);
     vTaskDelay(pdMS_TO_TICKS(10));
     gpio_set_level(BOARD_TOUCH_RST, 1);
+    gpio_sleep_sel_dis(BOARD_TOUCH_RST);  // stays high in light sleep instead of floating
     vTaskDelay(pdMS_TO_TICKS(300));
 
     // The touch controller sometimes skips an acknowledge (touch_ft3168.c copes with it); ESP-IDF
@@ -47,6 +48,7 @@ void board_init(void)
     ESP_LOGI(TAG, "I2C bus:");
     i2c_bus_scan();
     pmu_log_status();
+    pmu_charger_init();
     touch_init();
     if (imu_init()) {
         int x, y, z;

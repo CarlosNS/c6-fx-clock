@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 
 // Bluetooth transport (docs/PLAN-bluetooth.md, 3.1-3.2): a NimBLE peripheral with the clock service
 //   CMD (write)   one text command, same syntax as the web page (control.h)
@@ -24,5 +25,7 @@ bool ble_advertise_fast(void);
 bool ble_calling(void);
 // Prints the link's real parameters (console "blediag"): interval, latency, timeout
 void ble_diag(void);
+// Messages from the phone (commands) and to it since the last call, which starts the count again
+void ble_activity(uint32_t *rx, uint32_t *tx);
 // Advertised name ("Marea XXXX"); empty until the stack is up
 const char *ble_name(void);

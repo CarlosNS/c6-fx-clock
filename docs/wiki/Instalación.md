@@ -11,7 +11,7 @@
 2. Abre el instalador web: <https://carlosns.github.io/c6-fx-clock/flasher/>. Siempre instala la última versión publicada, y elige sola la imagen de tu placa.
 3. Pulsa **Instalar el reloj** y elige el puerto de la placa (en Windows suele ser `COMx`; en Linux `/dev/ttyACM0`). Si no aparece o no entra en modo de grabación: mantén **BOOT**, pulsa y suelta **RESET** (o desconecta y conecta el cable) y suelta BOOT.
 4. Si te pregunta si quieres **borrar el dispositivo**:
-   - **Sí** en una placa nueva o para empezar de cero (se pierden los ajustes, la red WiFi, las alarmas y los móviles emparejados).
+   - **Sí** en una placa nueva o para empezar de cero (se pierden los ajustes, la red WiFi guardada, las alarmas y los móviles emparejados).
    - **No** para conservarlos.
 5. Al terminar, el reloj se reinicia y enseña su esfera.
 
@@ -26,11 +26,8 @@
 
 Empareja **siempre desde la app**, no desde los ajustes de Bluetooth de Android.
 
-## 3. Guardar la red WiFi
+## 3. La red WiFi (opcional)
 
-El reloj usa el WiFi para las [[Actualizaciones]], para traer el tiempo por su cuenta y para la [[Página de control]] desde el navegador. Puedes darle tu red de dos formas:
+No hace falta: el móvil trae la hora, el tiempo y las actualizaciones por Bluetooth. El reloj solo usa el WiFi para actualizarse **sin el móvil** (*Ajustes → Sistema → Actualizar por WiFi*, ver [[Actualizaciones]]), y el resto del tiempo lo tiene apagado.
 
-- **Desde la app:** *Ajustes → Móvil y conexión → Red → Cambiar*, con el nombre de la red y la contraseña.
-- **Sin app:** conéctate con el móvil o el portátil a la red WiFi **`Marea`** (clave `mareamarea`), que el reloj crea mientras no tiene otra, abre <http://192.168.4.1> y escribe tu red en **Ajustes → Móvil y conexión → Red**.
-
-El reloj se conecta y su IP aparece en *Ajustes → Conexiones*. A partir de ahí, la página de control está en `http://<esa IP>` desde cualquier dispositivo de tu red. El reloj solo usa **2,4 GHz**: una red solo de 5 GHz no sirve.
+La primera vez, la introducción del reloj ofrece hacerlo justo después del idioma. La red se puede elegir allí mismo, en el reloj, escribiendo la clave con el teclado de la pantalla, o guardarla antes desde la app: *Ajustes → Móvil y conexión → Red para actualizar → Guardar esta red*. El reloj solo usa **2,4 GHz**: una red solo de 5 GHz no sirve.

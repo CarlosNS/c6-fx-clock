@@ -11,11 +11,12 @@
 //   time <epoch_s> <ms>      set the clock from the phone
 //   loc <lat> <lon> <name>   weather location
 //   wx <t10> <code> <hum> <wind> <hi10> <lo10> <is_day>   weather pushed by the phone
-//   wifi\n<ssid>\n<password> join a home network
+//   wifi\n<ssid>\n<password> save the network the watch updates through
 //   drag <x> <y> <dx> <dy> / up                          touch pad
 //   dbgtime <h> <m>          preview another time of day (-1 = real time)
 //   mode ble|wifi|update     reboot into that mode (bootmode.h)
 //   unpair                   forget every paired phone
+//   update here [<manifest>] "Actualizar por WiFi": reboot into UPDATE mode, which asks before installing
 void app_command(const char *cmd);
 
 // Full status as a JSON object; returns its length

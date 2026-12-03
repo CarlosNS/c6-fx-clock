@@ -1,15 +1,19 @@
 // First-run guide: what a new watch shows after the splash, until it is finished or skipped (the
-// "setup" setting; Settings → System → See the introduction brings it back). Four short steps on the
+// "setup" setting; Settings → System → See the introduction brings it back). Short steps on the
 // dusk background:
 //   0  language (Spanish / English)
-//   1  the gestures, practised: swipe down from the top, up from the bottom, sideways, hold the finger
+//   1  first run only: look for a newer version over Wi-Fi now, or later. "Search" stores where to come
+//      back (step 2, NVS "setup_at") and reboots into the interactive update (update_request_here); the
+//      guide opens again after it, installed or not, and carries on from the gestures
+//   2  the gestures, practised: swipe down from the top, up from the bottom, sideways, hold the finger
 //      still (the face picker, on any face) and back (BOOT or the left edge); a little screen shows
 //      each one, and doing it shows what it opens
-//   2  the phone app: the QR code of the latest Android app (it is not in the Play Store), the name
+//   3  the phone app: the QR code of the latest Android app (it is not in the Play Store), the name
 //      the watch has in Bluetooth, and "waiting for the phone" until it connects (then it moves on)
-//   3  all set, with the time if the phone already sent it
+//   4  all set, with the time if the phone already sent it
 // It is an alert, so BOOT and the left edge never leave it by mistake: they go one step back (or are
 // the gesture being practised). "Skip" ends it at any step.
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,12 +21,25 @@
 #include "ble.h"
 #include "clock.h"
 #include "esp_timer.h"
+#include "nvs.h"
+#include "pmu_axp2101.h"
 #include "settings.h"
 #include "sys.h"
 #include "trans.h"
+#include "update.h"
 
-#define NSTEPS 4
+enum { S_LANG, S_UPDATE, S_GEST, S_APP, S_DONE };
+#define MIN_BATTERY 30  // as the update itself asks (upd_ui.c)
 #define BTN_Y 396
+// The language buttons, each with its flag
+#define LANG_X 85
+#define LANG_W 240
+#define LANG_H 64
+#define LANG_ES_Y 220
+#define LANG_EN_Y 300
+#define FLAG_COLS 20
+#define FLAG_ROWS 12
+#define FLAG_CELL 3  // 60 x 36 px, in pixel-art blocks like the rest of the system
 #define BTN_H 52
 #define DOTS_Y 462
 // The little screen of the gestures step
@@ -32,12 +49,15 @@
 #define BH 170
 
 enum { G_TOP, G_BOTTOM, G_SIDE, G_HOLD, G_BACK, NGEST };
-enum { HIT_NONE, HIT_SKIP, HIT_NEXT, HIT_ES, HIT_EN, HIT_START };
+enum { HIT_NONE, HIT_SKIP, HIT_NEXT, HIT_ES, HIT_EN, HIT_START, HIT_LATER, HIT_SEARCH };
 
 static int s_step, s_gest, s_pressed;
 static bool s_ok;                 // the gesture being practised was done
 static uint32_t s_ok_t, s_anim0, s_last, s_conn_t;
 static bool s_was_conn;
+static bool s_first;              // a new watch (not "See the introduction"): offers the update step
+static int s_low = -1;            // battery percentage too low to update without the cable, else -1
+static uint32_t s_bat_t;
 
 static const char *const CHECK[16] = {
     "................", "................", "..............kk", ".............kvk",
@@ -55,7 +75,7 @@ typedef struct {
 static const gesture_t GEST[NGEST] = {
     {"Baja desde arriba", "Swipe down",
      "Pon el dedo en el borde de arriba", "Start right at the top edge", "y bájalo", "and pull down",
-     "Ajustes rápidos: brillo,", "Quick settings: brightness,", "Bluetooth, linterna, batería", "Bluetooth, torch, battery"},
+     "Ajustes rápidos: brillo,", "Quick settings: brightness,", "noche, silencio, linterna", "night, silent, torch"},
     {"Sube desde abajo", "Swipe up",
      "Pon el dedo en el borde de abajo", "Start right at the bottom edge", "y súbelo", "and push up",
      "Todas las apps: alarmas, pasos,", "All the apps: alarms, steps,", "música, cronómetro, ajustes", "music, stopwatch, settings"},
@@ -85,12 +105,52 @@ static void go(int step)
     s_conn_t = 0;
 }
 
+// Where the guide goes on after the update reboot ("setup_at" in NVS), 0 if it is not coming back
+static int resume_step(void)
+{
+    nvs_handle_t h;
+    int32_t v = 0;
+    if (nvs_open("clock", NVS_READWRITE, &h) != ESP_OK) return 0;
+    if (nvs_get_i32(h, "setup_at", &v) == ESP_OK) {
+        nvs_erase_key(h, "setup_at");  // once: a later reboot starts the guide afresh
+        nvs_commit(h);
+    }
+    nvs_close(h);
+    return v > S_LANG && v < S_DONE ? (int)v : 0;
+}
+
+static void search_update(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("clock", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_i32(h, "setup_at", S_GEST);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    settings_save();               // the language just chosen
+    update_request_here(NULL);     // does not return
+}
+
+static void read_battery(void)
+{
+    pmu_battery_t b;
+    s_low = pmu_battery(&b) && b.present && !b.usb && b.percent >= 0 && b.percent < MIN_BATTERY ? b.percent : -1;
+    s_bat_t = now_ms();
+}
+
 static void open(void)
 {
     s_pressed = HIT_NONE;
     s_last = now_ms();
-    go(0);
+    s_first = !g_app.setup;
+    read_battery();
+    int at = resume_step();  // always read (and cleared); only a new watch's guide comes back to it
+    go(s_first ? at : S_LANG);
 }
+
+// The next and previous steps: the update one only on a new watch
+static int step_after(int s) { return s == S_LANG && !s_first ? S_GEST : s + 1; }
+static int step_before(int s) { return s == S_GEST && !s_first ? S_LANG : s - 1; }
 
 static void finish(void)
 {
@@ -114,7 +174,7 @@ static void next_gesture(void)
         s_gest++;
         s_ok = false;
         s_anim0 = now_ms();
-    } else go(2);
+    } else go(S_APP);
 }
 
 // ---------------------------------------------------------------- drawing
@@ -127,13 +187,19 @@ static void title(const char *t) { title_c(t, MS_ORO); }
 
 static void line_c(int y, const char *s, uint16_t c) { ui_print_c(&ui_vt, 1, UI_W / 2, y, s, c, false); }
 
+static void dots(void)
+{
+    if (s_first) ui_dots(UI_W / 2, DOTS_Y, S_DONE + 1, s_step);
+    else ui_dots(UI_W / 2, DOTS_Y, S_DONE, s_step > S_UPDATE ? s_step - 1 : s_step);
+}
+
 static void footer(const char *next)
 {
     if (next) {
         ui_button(52, BTN_Y, 140, BTN_H, TR("Saltar", "Skip"), UI_BTN_SECONDARY, s_pressed == HIT_SKIP);
         ui_button(218, BTN_Y, 140, BTN_H, next, UI_BTN_MAIN, s_pressed == HIT_NEXT);
     } else ui_button(85, BTN_Y, 240, BTN_H, TR("Empezar", "Start"), UI_BTN_MAIN, s_pressed == HIT_START);
-    ui_dots(UI_W / 2, DOTS_Y, NSTEPS, s_step);
+    dots();
 }
 
 static void finger(int x, int y)
@@ -217,14 +283,81 @@ static bool demo_finger(uint32_t now)
     return p >= 200 && p <= 1500;
 }
 
+// Flags, simplified to a 20 x 12 grid. Spain: red, yellow twice as tall, red, and a small shield on
+// the hoist side. United Kingdom: the Union Jack, worked out per cell (diagonals, then the cross).
+static uint16_t flag_cell(bool uk, int i, int j)
+{
+    static const uint16_t RED_ES = MS_SWAP(0xA8A3), YELLOW_ES = MS_SWAP(0xF5E0), SHIELD = MS_SWAP(0x7800),
+                          BLUE_UK = MS_SWAP(0x010D), RED_UK = MS_SWAP(0xC885), WHITE = 0xFFFF;
+    if (!uk) {
+        if (j < 3 || j >= 9) return RED_ES;
+        if (i >= 4 && i <= 6 && j >= 4 && j <= 7) return i == 5 && j == 5 ? YELLOW_ES : SHIELD;
+        return YELLOW_ES;
+    }
+    float x = i + 0.5f, y = j + 0.5f;
+    // distance (in cells) to each diagonal of the 20 x 12 field
+    float d1 = fabsf(FLAG_ROWS * x - FLAG_COLS * y) / 23.3f, d2 = fabsf(FLAG_ROWS * x + FLAG_COLS * y - FLAG_COLS * FLAG_ROWS) / 23.3f;
+    float dx = fabsf(x - FLAG_COLS / 2.0f), dy = fabsf(y - FLAG_ROWS / 2.0f);
+    if (dx < 1.5f || dy < 1.5f) return RED_UK;
+    if (dx < 2.5f || dy < 2.5f) return WHITE;
+    if (d1 < 0.6f || d2 < 0.6f) return RED_UK;
+    if (d1 < 1.6f || d2 < 1.6f) return WHITE;
+    return BLUE_UK;
+}
+
+static void flag(bool uk, int x, int y)
+{
+    ui_rect(x - 2, y - 2, FLAG_COLS * FLAG_CELL + 4, FLAG_ROWS * FLAG_CELL + 4, MS_NOCHE);
+    for (int j = 0; j < FLAG_ROWS; j++)
+        for (int i = 0; i < FLAG_COLS; i++)
+            ui_rect(x + i * FLAG_CELL, y + j * FLAG_CELL, FLAG_CELL, FLAG_CELL, flag_cell(uk, i, j));
+}
+
+// A language button: its flag and its name; the chosen one is gold
+static void lang_button(int y, bool uk, bool chosen, bool pressed)
+{
+    ui_button(LANG_X, y, LANG_W, LANG_H, "", chosen ? UI_BTN_MAIN : UI_BTN_SECONDARY, pressed);
+    int d = pressed ? 2 : 0, fx = LANG_X + d + 14, fy = y + d + (LANG_H - FLAG_ROWS * FLAG_CELL) / 2;
+    flag(uk, fx, fy);
+    const char *name = uk ? "English" : "Español";
+    int tx = fx + FLAG_COLS * FLAG_CELL + 10, tw = LANG_X + d + LANG_W - 8 - tx;
+    int sc = ui_fit(&ui_jersey, 3, 2, tw, name);
+    ui_print_c(&ui_jersey, sc, tx + tw / 2, y + d + (LANG_H - ui_line_h(&ui_jersey, sc)) / 2 + sc, name,
+               chosen ? MS_NOCHE : MS_CREMA, false);
+}
+
 static void draw_lang(void)
 {
     title("Marea");
-    ui_print_c(&ui_jersey, 3, UI_W / 2, 136, "Hola · Hello", MS_CREMA, true);
-    line_c(194, "Elige tu idioma · Choose a language", MS_GRIS);
-    ui_button(85, 236, 240, 56, "Español", g_app.lang ? UI_BTN_SECONDARY : UI_BTN_MAIN, s_pressed == HIT_ES);
-    ui_button(85, 308, 240, 56, "English", g_app.lang ? UI_BTN_MAIN : UI_BTN_SECONDARY, s_pressed == HIT_EN);
+    ui_print_c(&ui_jersey, 3, UI_W / 2, 128, "Hola · Hello", MS_CREMA, true);
+    line_c(182, "Elige tu idioma · Choose a language", MS_GRIS);
+    lang_button(LANG_ES_Y, false, !g_app.lang, s_pressed == HIT_ES);
+    lang_button(LANG_EN_Y, true, g_app.lang, s_pressed == HIT_EN);
     footer(TR("Siguiente", "Next"));
+}
+
+// "Later" and "Search" weigh the same: the phone app updates the watch over Bluetooth too, without
+// typing a Wi-Fi password on the watch
+static void draw_update(void)
+{
+    title(TR("Actualizar", "Update"));
+    line_c(132, TR("¿Buscar una versión nueva", "Look for a newer version"), MS_CREMA);
+    line_c(154, TR("por WiFi ahora?", "over Wi-Fi now?"), MS_CREMA);
+    line_c(196, TR("El reloj se reiniciará y te", "The watch restarts and asks"), MS_GRIS);
+    line_c(218, TR("preguntará antes de instalar.", "before installing anything."), MS_GRIS);
+    line_c(240, TR("Luego seguimos aquí.", "Then we carry on here."), MS_GRIS);
+    if (s_low >= 0) {
+        char b[48];
+        snprintf(b, sizeof(b), TR("Batería al %d %%: enchúfalo", "Battery at %d %%: plug it in"), s_low);
+        line_c(290, b, MS_CORAL);
+        line_c(312, TR("para buscar por WiFi", "to search over Wi-Fi"), MS_CORAL);
+    } else {
+        line_c(290, TR("También puedes hacerlo luego", "You can also do it later"), MS_GRIS);
+        line_c(312, TR("desde la app del móvil.", "from the phone app."), MS_GRIS);
+    }
+    ui_button(52, BTN_Y, 140, BTN_H, TR("Más tarde", "Later"), UI_BTN_SECONDARY, s_pressed == HIT_LATER);
+    ui_button(218, BTN_Y, 140, BTN_H, TR("Buscar", "Search"), UI_BTN_SECONDARY, s_pressed == HIT_SEARCH);
+    dots();
 }
 
 static void draw_gestures(uint32_t now)
@@ -297,24 +430,30 @@ static bool draw(uint32_t now, bool force)
     static uint32_t last_tick;
     // the phone connecting on the app step moves on by itself, once it has been seen
     bool conn = ble_connected();
-    if (s_step == 2 && conn && !s_was_conn && !s_conn_t) s_conn_t = now ? now : 1;
+    if (s_step == S_APP && conn && !s_was_conn && !s_conn_t) s_conn_t = now ? now : 1;
     s_was_conn = conn;
-    if (s_step == 2 && s_conn_t && (int32_t)(now - s_conn_t) > 1500) {
-        go(3);
+    if (s_step == S_APP && s_conn_t && (int32_t)(now - s_conn_t) > 1500) {
+        go(S_DONE);
         force = true;
     }
-    if (s_step == 1 && s_ok && (int32_t)(now - s_ok_t) > 1800) {
+    if (s_step == S_UPDATE && (int32_t)(now - s_bat_t) > 1000) {  // plugging the cable in unlocks "Search"
+        int was = s_low;
+        read_battery();
+        if (s_low != was) force = true;
+    }
+    if (s_step == S_GEST && s_ok && (int32_t)(now - s_ok_t) > 1800) {
         next_gesture();
         force = true;
     }
     bool tick = now / 100 != last_tick;  // the animations: 10 frames a second is plenty
     last_tick = now / 100;
-    if (!force && !(tick && (s_step == 1 || s_step == 2))) return false;
+    if (!force && !(tick && (s_step == S_GEST || s_step == S_APP))) return false;
     app_frame(NULL, true);
     switch (s_step) {
-    case 0: draw_lang(); break;
-    case 1: draw_gestures(now); break;
-    case 2: draw_app(now); break;
+    case S_LANG: draw_lang(); break;
+    case S_UPDATE: draw_update(); break;
+    case S_GEST: draw_gestures(now); break;
+    case S_APP: draw_app(now); break;
     default: draw_done(); break;
     }
     return true;
@@ -326,11 +465,11 @@ static bool in(int x, int y, int bx, int by, int bw, int bh) { return x >= bx &&
 
 static int hit(int x, int y)
 {
-    if (s_step == 3) return in(x, y, 85, BTN_Y, 240, BTN_H) ? HIT_START : HIT_NONE;
-    if (in(x, y, 52, BTN_Y, 140, BTN_H)) return HIT_SKIP;
-    if (in(x, y, 218, BTN_Y, 140, BTN_H)) return HIT_NEXT;
-    if (s_step == 0 && in(x, y, 85, 236, 240, 56)) return HIT_ES;
-    if (s_step == 0 && in(x, y, 85, 308, 240, 56)) return HIT_EN;
+    if (s_step == S_DONE) return in(x, y, 85, BTN_Y, 240, BTN_H) ? HIT_START : HIT_NONE;
+    if (in(x, y, 52, BTN_Y, 140, BTN_H)) return s_step == S_UPDATE ? HIT_LATER : HIT_SKIP;
+    if (in(x, y, 218, BTN_Y, 140, BTN_H)) return s_step == S_UPDATE ? HIT_SEARCH : HIT_NEXT;
+    if (s_step == S_LANG && in(x, y, LANG_X, LANG_ES_Y, LANG_W, LANG_H)) return HIT_ES;
+    if (s_step == S_LANG && in(x, y, LANG_X, LANG_EN_Y, LANG_W, LANG_H)) return HIT_EN;
     return HIT_NONE;
 }
 
@@ -347,21 +486,25 @@ static void event(const ui_event_t *e)
         case HIT_ES: settings_set("lang", 0); break;
         case HIT_EN: settings_set("lang", 1); break;
         case HIT_NEXT:
-            if (s_step == 1) next_gesture();
-            else go(s_step + 1);
+            if (s_step == S_GEST) next_gesture();
+            else go(step_after(s_step));
+            break;
+        case HIT_LATER: go(S_GEST); break;
+        case HIT_SEARCH:
+            if (s_low < 0) search_update();  // with the battery low the note says to plug it in
             break;
         default: break;
         }
         break;
     case EV_SWIPE:
-        if (s_step != 1 || s_ok) break;
+        if (s_step != S_GEST || s_ok) break;
         if (s_gest == G_TOP && e->dir == DIR_DOWN && (e->edge & EDGE_TOP)) gesture_done();
         else if (s_gest == G_BOTTOM && e->dir == DIR_UP && (e->edge & EDGE_BOTTOM)) gesture_done();
         else if (s_gest == G_SIDE && (e->dir == DIR_LEFT || e->dir == DIR_RIGHT) && abs(e->x - e->x0) >= 100)
             gesture_done();
         break;
     case EV_LONG:
-        if (s_step == 1 && !s_ok && s_gest == G_HOLD && e->y < BTN_Y) gesture_done();
+        if (s_step == S_GEST && !s_ok && s_gest == G_HOLD && e->y < BTN_Y) gesture_done();
         break;
     default: break;
     }
@@ -372,17 +515,17 @@ static void event(const ui_event_t *e)
 static bool back(void)
 {
     s_last = now_ms();
-    if (s_step == 1 && !s_ok && (s_gest == G_BACK || s_gest == G_SIDE)) {
+    if (s_step == S_GEST && !s_ok && (s_gest == G_BACK || s_gest == G_SIDE)) {
         gesture_done();  // a swipe right from the left edge is a sideways stroke too
         return true;
     }
-    if (s_step == 1 && s_gest > 0) {
+    if (s_step == S_GEST && s_gest > 0) {
         s_gest--;
         s_ok = false;
         s_anim0 = now_ms();
         return true;
     }
-    if (s_step > 0) go(s_step - 1);
+    if (s_step > S_LANG) go(step_before(s_step));
     return true;
 }
 

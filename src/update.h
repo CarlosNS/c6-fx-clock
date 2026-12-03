@@ -10,6 +10,15 @@
 // Manifest: {..., "boards":{"s3amoled":{"version":"3.0.0","url":"https://.../marea-ota.bin","size":N,"sha256":"<hex>"}}}
 // Only https:// is accepted, except http:// to a private LAN address (the PC test server).
 
+// The manifest the phone app reads too (tools/release.py publishes it)
+#define UPDATE_MANIFEST_URL "https://carlosns.github.io/c6-fx-clock/manifest.json"
+
+// "Actualizar por WiFi" in the watch's settings: reboots into UPDATE mode, which asks for a network if
+// needed (upd_ui.c), says whether there is a new version and installs it only if the person agrees.
+// url: another manifest (the tests' server on the PC), NULL for the published one. Does not return.
+void update_request_here(const char *url);
+// Compares two versions ("3.0.0-beta.15"): <0 if a is older, 0 the same, >0 newer
+int update_version_cmp(const char *a, const char *b);
 // Validates and stores the manifest URL; false (and *msg, Spanish) if it is not acceptable.
 bool update_request(const char *url, const char **msg);
 // UPDATE boot mode. Never returns.

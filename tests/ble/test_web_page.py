@@ -49,8 +49,6 @@ def test_page_connects_and_loads_everything(page):
     page.wait_until(f"document.querySelectorAll('.fx .pick').length === {len(fx_live())}", 20)
     page.wait_until("document.getElementById('cname').textContent !== '--'", 15)
     assert page.eval("document.getElementById('blecard').classList.contains('hide')")
-    assert page.eval("document.getElementById('wifionly').classList.contains('hide')"), "OTA upload shown over Bluetooth"
-    assert page.eval("document.getElementById('tomode').textContent") == "Pasar a WiFi"
 
 
 def test_clock_time_ticks(page):

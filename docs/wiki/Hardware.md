@@ -11,7 +11,7 @@
 | Movimiento | Acelerómetro y giroscopio QMI8658 (levantar para encender, podómetro, agitar para posponer) |
 | Sonido | Códec ES8311 con altavoz y amplificador; micrófonos con ES7210 (sin uso todavía) |
 | Otros | Ranura microSD (SDMMC de 1 bit), botones BOOT y PWR, USB-C |
-| Radio | WiFi a 2,4 GHz y Bluetooth 5 LE, los dos a la vez |
+| Radio | WiFi a 2,4 GHz y Bluetooth 5 LE. Marea usa el Bluetooth siempre y el WiFi solo para actualizarse sin el móvil |
 
 ### Pines (`src/board.h`)
 
@@ -36,13 +36,13 @@ El panel de 410 columnas empieza en la columna 22 de la memoria del controlador 
 
 ### Memoria
 
-Lo que se agota es la **RAM interna**: quedan unos 60 KB al arrancar. Los fotogramas, los búferes de WiFi, NimBLE y TLS, y las tablas grandes de las esferas van a la PSRAM: las globales, con `EXT_RAM_BSS_ATTR`. Solo se quedan en la RAM interna las que se leen en cada píxel, como las del Túnel. La caché de datos de 64 KB del S3 cuelga la placa al arrancar: no se activa.
+Lo que se agota es la **RAM interna**: quedan unos 87 KB libres al arrancar (con el WiFi también en marcha, como hasta la 3.0.0-beta.14, eran unos 13 KB). Los fotogramas, los búferes de NimBLE (y en el modo actualización, los de WiFi y TLS) y las tablas grandes de las esferas van a la PSRAM: las globales, con `EXT_RAM_BSS_ATTR`. Solo se quedan en la RAM interna las que se leen en cada píxel, como las del Túnel. La caché de datos de 64 KB del S3 cuelga la placa al arrancar: no se activa.
 
 ### Particiones (32 MB)
 
 | Nombre | Tipo | Tamaño | Uso |
 |---|---|---|---|
-| `nvs` | datos | 64 KB | Ajustes, red WiFi, modo, emparejamientos, alarmas |
+| `nvs` | datos | 64 KB | Ajustes, red WiFi para actualizar, modo, emparejamientos, alarmas |
 | `otadata` | datos | 8 KB | Qué hueco de programa arranca |
 | `phy_init` | datos | 4 KB | Calibración de radio |
 | `ota_0` / `ota_1` | programa | 7 MB cada uno | Dos huecos para actualizar con vuelta atrás; terminan por debajo de los 16 MB que la CPU puede mapear |

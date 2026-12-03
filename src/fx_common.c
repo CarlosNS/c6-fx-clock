@@ -26,7 +26,7 @@ const fx_t fx_list[FX_COUNT] = {
      .desc = "Juego de la vida de Conway: los dígitos son células inmortales y al cambiar el minuto se disuelven en la simulación."},
     {.name = "HUD", .res = FX_WIDE, .enter = hud_enter, .render = hud_render,
      .label = "HUD", .group = FX_G_GAMES,
-     .desc = "Interfaz de ciencia ficción con anillo de segundos, temperatura del chip y señal WiFi en vivo; un glitch cada minuto."},
+     .desc = "Interfaz de ciencia ficción con anillo de segundos, temperatura del chip y batería en vivo; un glitch cada minuto."},
     {.name = "AVENTURA", .res = FX_WIDE, .enter = quest_enter, .render = quest_render,
      .label = "Aventura", .group = FX_G_GAMES,
      .desc = "Viaje en pixel art con parallax y un lago con reflejos. El cielo, el sol, la luna y los faroles siguen la hora real."},
@@ -36,9 +36,8 @@ const fx_t fx_list[FX_COUNT] = {
     {.name = "ESTRELLADA", .res = FX_WIDE, .enter = starry_enter, .render = starry_render,
      .label = "Estrellada", .group = FX_G_ART,
      .desc = "La noche estrellada (Van Gogh, 1889) animada: cielo de pinceladas en remolino, halos que laten y ciprés al viento."},
-    {.name = "WIFI", .res = FX_WIDE, .enter = wifimon_enter, .render = wifimon_render,
-     .label = "WiFi", .group = FX_G_CLOCKS,
-     .desc = "La hora en grande sobre un espectro tenue de las redes WiFi de alrededor, que se escanean en segundo plano."},
+    // 9: retired (WiFi, removed for good on 2026-12-03 with the Wi-Fi itself). The number stays taken.
+    {.name = "RETIRED", .retired = true, .label = "", .desc = ""},
     // 10: retired (El grito, removed for good on 2026-11-07). The number stays taken.
     {.name = "RETIRED", .retired = true, .label = "", .desc = ""},
     {.name = "EARTHRISE", .res = FX_WIDE, .enter = earthrise_enter, .render = earthrise_render,
@@ -105,6 +104,9 @@ const fx_t fx_list[FX_COUNT] = {
     {.name = "GLOBOS", .res = FX_NATIVE, .opts = "gl", .enter = balloons_enter, .render = balloons_render,
      .label = "Globos", .group = FX_G_NATURE, .hint = "Toca un globo para explotarlo; arrastra para soplar viento",
      .desc = "Un cielo de verdad que cambia con la hora del día y globos de colores que suben por delante y por detrás de la hora. A la hora en punto, una suelta grande."},
+    {.name = "CALEIDOSCOPIO", .res = FX_NATIVE, .opts = "kl", .enter = kaleido_enter, .render = kaleido_render,
+     .label = "Caleidoscopio", .group = FX_G_ART, .hint = "Arrastra en círculo para girar el tubo; toca para agitar las piezas",
+     .desc = "Esquirlas de cristal, oro o nácar dentro de un tubo, multiplicadas por espejos sobre negro puro. Gira la muñeca y las piezas caen; cada minuto forma su propio mandala."},
 };
 
 const char *const fx_group_names[FX_G_COUNT] = {"Efectos", "Videojuegos", "Arte", "Naturaleza y espacio", "Relojes y útiles"};

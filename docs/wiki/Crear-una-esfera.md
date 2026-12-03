@@ -1,4 +1,4 @@
-Guía para crear una esfera nueva y enviarla al proyecto. Una esfera es un fichero C que dibuja la pantalla entera 30 veces por segundo, hora incluida. No hace falta saber nada del resto del firmware: Bluetooth, WiFi, ajustes, gestos y app ya funcionan solos con cualquier esfera nueva.
+Guía para crear una esfera nueva y enviarla al proyecto. Una esfera es un fichero C que dibuja la pantalla entera 30 veces por segundo, hora incluida. No hace falta saber nada del resto del firmware: Bluetooth, ajustes, gestos y app ya funcionan solos con cualquier esfera nueva.
 
 **Índice:** [En 5 minutos](#en-5-minutos) · [Cómo funciona](#cómo-funciona-una-esfera) · [La pantalla](#la-pantalla) · [El tiempo](#el-tiempo-animación-y-hora) · [Dibujar la hora](#dibujar-la-hora) · [Herramientas de dibujo](#herramientas-de-dibujo) · [Rendimiento](#rendimiento-30-fps) · [Memoria](#memoria) · [Interactiva](#esfera-interactiva) · [Ajustes propios](#ajustes-propios) · [El catálogo](#el-catálogo) · [Probarla](#probarla) · [Normas](#normas) · [Enviarla](#enviarla)
 
@@ -170,11 +170,11 @@ El ESP32-S3 tiene dos núcleos a 240 MHz con coma flotante. La esfera se dibuja 
 Para medir:
 - **`ovl 1`** pinta en la pantalla el nombre de la esfera y los fps; `ovl 0` lo quita.
 - **`status`** (por Bluetooth, `get status`) devuelve `fps`, `rus` (tiempo medio de dibujo en µs) y `rmax` (el peor del último segundo).
-- **Test de todas las esferas:** `pytest tests/wifi -k 30fps` pasa por todas y falla si alguna baja de 30 fps.
+- **Todas las esferas:** con `ovl 1` puesto, pásalas con `fx N` y mira que ninguna baje de 30 fps.
 
 ## Memoria
 
-El reloj tiene 8 MB de PSRAM, pero poca RAM interna libre: unos 70 KB con WiFi y Bluetooth a la vez, compartidos con todo lo demás.
+El reloj tiene 8 MB de PSRAM, pero poca RAM interna libre: unos 87 KB al arrancar, compartidos con todo lo demás (Bluetooth, microSD, apps).
 
 - Las tablas `static` de tu fichero ocupan RAM interna siempre, aunque la esfera no esté puesta: pocos KB, como mucho.
 - **Búferes grandes, en la PSRAM**, reservados una sola vez en `enter()` con `heap_caps_calloc(1, tamaño, MALLOC_CAP_SPIRAM)` y guardados en una variable `static` (así no se reservan otra vez al volver a la esfera). Ejemplo: `fx_goal.c`.
@@ -217,7 +217,7 @@ Una esfera puede tener sus propios ajustes en la app, como el color de *Clásico
    {"bsize", &g_app.bub_size, 1, 10, true, NULL},   // clave (≤ 15 letras), mín., máx., se guarda
    ```
 
-   Con eso ya existe la orden `bsize 5` (por Bluetooth, WiFi y consola), se guarda en el reloj y sale en `status`.
+   Con eso ya existe la orden `bsize 5` (por Bluetooth y por la consola), se guarda en el reloj y sale en `status`.
 3. **Catálogo:** `.opts = "bb"` (dos letras cualesquiera) en la entrada de `fx_list`.
 4. **App:** en `src/index.html`, dentro de la ventana de opciones de esfera (busca `data-opts="cl"`), un bloque que la app solo enseña con tu esfera, al pulsar *Opciones*:
 
@@ -250,7 +250,7 @@ Cada entrada de `fx_list` (`src/fx_common.c`) describe la esfera para el firmwar
 
 **Las esferas nuevas van siempre al final.** El número de cada esfera es su posición en la lista, y los relojes lo guardan (la esfera elegida, el cambio automático). Si insertas una en medio o reordenas, a quien actualice le cambiará la esfera. El cambio automático se salta las esferas que el usuario quita en la app (`fxoff` para las esferas 0 a 30 y `fxoff2` para las 31 a 61, dos máscaras de 31 bits: hay un `_Static_assert` en `fx.h` que avisa si pasas de 62 esferas). La app las agrupa por `.group`, así que el orden de la lista no se ve. La app lee el catálogo del propio reloj, así que no hay que tocarla.
 
-**Para quitar una esfera, se retira, no se borra de la lista.** Su entrada se queda en `fx_list` como `{.name = "RETIRED", .retired = true, .label = "", .desc = ""}`, con un comentario que diga cuál era, y se borra su archivo `fx_*.c`, sus prototipos en `fx.h` y su línea en `src/CMakeLists.txt`. El reloj salta los números retirados (si uno estaba elegido, muestra la siguiente esfera), el catálogo los envía con grupo `-1` para que ni la app ni la página los enseñen, y `FX_COUNT` no cambia. Un número retirado no se reutiliza nunca: hoy lo están el 10, el 16 y el 20.
+**Para quitar una esfera, se retira, no se borra de la lista.** Su entrada se queda en `fx_list` como `{.name = "RETIRED", .retired = true, .label = "", .desc = ""}`, con un comentario que diga cuál era, y se borra su archivo `fx_*.c`, sus prototipos en `fx.h` y su línea en `src/CMakeLists.txt`. El reloj salta los números retirados (si uno estaba elegido, muestra la siguiente esfera), el catálogo los envía con grupo `-1` para que ni la app ni la página los enseñen, y `FX_COUNT` no cambia. Un número retirado no se reutiliza nunca: hoy lo están el 9, el 10, el 16 y el 20.
 
 ## Probarla
 
@@ -259,15 +259,14 @@ Cada entrada de `fx_list` (`src/fx_common.c`) describe la esfera para el firmwar
 3. **Órdenes:** cualquier orden (`fx 23`, `ovl 1`, `dbgtime 6 30`, `status`) se puede mandar:
    - por el **puerto serie**, como una línea de texto (115200 baudios; abrirlo no reinicia el reloj);
    - por **Bluetooth** desde el PC: `python tools/ble_console.py --cmd "fx 23"` (o sin `--cmd`, para escribirlas una a una);
-   - desde la **página de control** del reloj por WiFi.
-4. **Captura:** `http://<ip-del-reloj>/screenshot?fx=N&h=21&m=30` (admite una hora fingida) o `python tools/ble_shot.py --fx N --out fxNN.png` por Bluetooth. La captura es el lienzo de la esfera, sin las esquinas recortadas: comprueba que nada importante caiga en ellas.
+4. **Captura:** `python tools/ble_shot.py --fx N --out fxNN.png` por Bluetooth, o `sershot` por la consola serie (el fotograma en texto hexadecimal; `tools/web_previews.py` lo convierte). Para otra hora, `dbgtime 21 30` antes. La captura es el lienzo de la esfera, sin las esquinas recortadas: comprueba que nada importante caiga en ellas.
 5. **Comprueba:**
    - que va a 30 fps (`ovl 1`) con un `rus` medio por debajo de 25 000;
    - que nada importante cae en las esquinas redondeadas;
    - que se lee bien a distintas horas (`dbgtime`), en 12 y 24 h, con y sin segundos, y sin hora (`--:--` justo al encender);
    - que sigue bien al quitarla y volver a ponerla (`enter()` reinicia lo que debe);
    - si es interactiva, el panel táctil de la app.
-6. **Vista previa para la app:** con el reloj por USB y en tu WiFi, `python tools/web_previews.py --faces N` guarda `src/web/fxN.webp`, la imagen de la esfera en la app, y a partir de ella `src/thumbs/fxN.jpg`, su miniatura en el selector del reloj (`tools/face_thumbs.py`, 200×245; si cambias la vista previa a mano, lánzalo tú). Compila otra vez para que entren en el firmware y en la app.
+6. **Vista previa para la app:** con el reloj por USB, `python tools/web_previews.py --faces N` (las capturas van por la consola serie y tardan unos segundos cada una) guarda `src/web/fxN.webp`, la imagen de la esfera en la app, y a partir de ella `src/thumbs/fxN.jpg`, su miniatura en el selector del reloj (`tools/face_thumbs.py`, 200×245; si cambias la vista previa a mano, lánzalo tú). Compila otra vez para que la miniatura entre en el firmware y la vista previa en la app.
 7. **Tests:** `pytest -m now` (rápidos); con el reloj conectado, los de su modo (ver [[Compilar y contribuir]]). Cuentan las esferas a partir de `FX_COUNT`, así que una esfera nueva no los rompe.
 
 ## Normas

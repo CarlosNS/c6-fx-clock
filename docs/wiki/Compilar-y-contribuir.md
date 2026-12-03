@@ -9,9 +9,9 @@ python tools/bootlog.py          # reinicia el reloj y muestra su arranque (abri
 python tools/build_webflasher.py # genera webflasher/marea.bin (USB) y marea-ota.bin (OTA)
 ```
 
-La versión está en `CMakeLists.txt` (`PROJECT_VER`). Los archivos que se incrustan en el firmware (`index.html`, `transport.js`) se declaran en `platformio.ini` **y** en `src/CMakeLists.txt`.
+La versión está en `CMakeLists.txt` (`PROJECT_VER`). Los archivos que se incrustan en el firmware (`web.pack`, los cielos de Globos) se declaran en `platformio.ini` **y** en `src/CMakeLists.txt`. La página de control (`index.html`, `transport.js`) ya no va en el firmware: solo en la app.
 
-**Consola serie:** cualquier orden (ver [[Arquitectura]]) escrita como una línea por el puerto serie funciona, p. ej. `fx 7`, `ui launcher` o `status`. Muy útil cuando no hay WiFi ni Bluetooth.
+**Consola serie:** cualquier orden (ver [[Arquitectura]]) escrita como una línea por el puerto serie funciona, p. ej. `fx 7`, `ui launcher` o `status`. Muy útil sin Bluetooth. Algunas solo existen aquí: `sershot` (captura), `tap x y` (un toque, también en modo actualización), `alarms`, `batlog`, `pm`.
 
 **Configuración:** si cambias `sdkconfig.defaults`, borra `sdkconfig.s3amoled` para que se regenere (compilación en limpio, unos 5 minutos). `esp_tinyusb` se descarga del registro de componentes de Espressif (`src/idf_component.yml`; `dependencies.lock` fija la versión).
 
@@ -36,9 +36,9 @@ Automáticos con pytest, organizados por fases del plan. Detalles en `tests/READ
 ```
 pip install -r tests/requirements.txt
 cd tests
-pytest -m now          # rápido: unitarios y web
+pytest -m now          # rápido: unitarios
 pytest -m phase2       # una fase concreta
-pytest                 # todo (unos 30 min; necesita el reloj por USB, WiFi y un adaptador Bluetooth)
+pytest                 # todo (unos 30 min; necesita el reloj por USB, un adaptador Bluetooth y, para tests/update, WiFi en el reloj)
 ```
 
 - Los tests de Bluetooth ponen el reloj en modo BLE por la consola serie y lo devuelven a su modo al terminar; también guardan y restauran los ajustes.

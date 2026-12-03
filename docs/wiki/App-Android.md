@@ -49,7 +49,7 @@ Sin conexión, Inicio enseña un aviso en rojo a los pocos segundos. Si el **Blu
 **Mientras no hay conexión:**
 
 - Una barra arriba de cada sección dice *Sin conexión con el reloj · reconectando…* y lleva a Inicio.
-- Lo que vive en el reloj (esferas, alarmas, archivos, ajustes de pantalla y hora, objetivo de pasos, voz, WiFi del reloj, actualizarlo, sincronizar, restablecer, idioma) se ve **atenuado**: tocarlo avisa de que el reloj no está conectado, en vez de parecer que se cambia y perderse.
+- Lo que vive en el reloj (esferas, alarmas, archivos, ajustes de pantalla y hora, objetivo de pasos, voz, red para actualizar, actualizarlo, sincronizar, restablecer, idioma) se ve **atenuado**: tocarlo avisa de que el reloj no está conectado, en vez de parecer que se cambia y perderse.
 - Inicio enseña lo último que se supo (*La última vez en el reloj*), sin batería ni hora.
 - Sigue funcionando lo que no necesita el reloj: Mis esferas (se guardan en el móvil), *Buscar el reloj* (sonará en cuanto conecte), los permisos y las actualizaciones de la app.
 - Al volver la conexión, la app vuelve a leer todo del reloj (ajustes, alarmas, archivos, Mis esferas).
@@ -82,7 +82,7 @@ La conexión permanente es un servicio en primer plano, que Android respeta, per
 
 ## Mis esferas
 
-En *Esferas*, arriba, **Mis esferas** deja crear, cambiar y borrar esferas propias. Es solo de la app (no está en la página por WiFi) y necesita una **microSD** en el reloj; sin ella, la app lo avisa y no deja guardar.
+En *Esferas*, arriba, **Mis esferas** deja crear, cambiar y borrar esferas propias. Es solo de la app (no está en la página por Web Bluetooth). Las esferas se guardan en la **memoria del reloj** (unos 18 MB, no hace falta microSD): justo debajo del título, una barra enseña el **espacio libre** (se pone coral cuando quedan menos de 2 MB), cada esfera de la lista dice **cuánto ocupa** (también al editarla), para saber cuál quitar, y si una esfera no cabe la app lo dice antes de mandarla (se queda guardada en el móvil) y pide borrar alguna para hacer sitio. Con un firmware anterior a 3.0.0-beta.15 se guardaban en la microSD.
 
 1. **+ Nueva esfera** (o *Editar* en una que ya tengas) y ponle un **nombre**: es obligatorio y no puede repetir el de ninguna esfera, ni de serie ni tuya.
 2. **Elegir imagen o GIF** abre la galería del móvil. En *Encuadrar fondo*, arrastra para mover y pellizca para acercar; las esquinas oscurecidas son lo que tapa la pantalla redondeada.
@@ -122,7 +122,7 @@ Con *Órdenes de voz* activas (en *Ajustes* de la app o del reloj), al mantener 
 
 En *Ajustes → Actualizaciones* la app muestra las dos versiones, e Inicio avisa cuando hay una nueva:
 
-- **Reloj:** *Actualizar a la X* descarga la versión en el móvil y se la pasa al reloj por Bluetooth, así que el reloj no necesita WiFi y funciona en cualquier sitio (relojes desde la 3.0.0-beta.6; los anteriores la descargan con su WiFi). Deja la app abierta unos minutos. Ver [[Actualizaciones]].
+- **Reloj:** *Actualizar a la X* descarga la versión en el móvil y se la pasa al reloj por Bluetooth, así que el reloj no necesita WiFi y funciona en cualquier sitio (relojes desde la 3.0.0-beta.6; los anteriores la descargan con su WiFi). Sin el móvil, el reloj también puede actualizarse solo por WiFi, desde sus ajustes. Deja la app abierta unos minutos. Ver [[Actualizaciones]].
 - **App:** *Actualizar la app a la X* la descarga, comprueba su tamaño y su SHA-256 y abre el instalador de Android, que pide confirmación. La primera vez Android pide además permitir que Marea instale apps («Permitir de esta fuente»). Solo acepta versiones firmadas con la misma clave, y se conserva el emparejamiento.
 
 ## Privacidad

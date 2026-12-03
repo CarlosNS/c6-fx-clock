@@ -2,7 +2,7 @@
 
 ![Marea: el escaparate de esferas, el menú principal y una alarma sonando, en relojes sobre una noche junto al mar en pixel art](docs/img/social.png)
 
-Reloj de pulsera con **29 esferas a pantalla completa**, más las que hagas tú con una foto o un GIF, y apps propias, para la **Waveshare ESP32-S3-Touch-AMOLED-2.06** (AMOLED 410×502 táctil, batería, reloj de hardware, acelerómetro, altavoz y microSD). Funciona a 30 fps, se queda conectado al móvil por Bluetooth mientras está cerca, se controla también desde el navegador por WiFi y se actualiza solo por internet.
+Reloj de pulsera con **28 esferas a pantalla completa**, más las que hagas tú con una foto o un GIF, y apps propias, para la **Waveshare ESP32-S3-Touch-AMOLED-2.06** (AMOLED 410×502 táctil, batería, reloj de hardware, acelerómetro, altavoz y microSD). Funciona a 30 fps, se queda conectado al móvil por Bluetooth mientras está cerca y se actualiza por internet, desde el móvil o por WiFi sin él.
 
 ![Algunas esferas: Clásico, Tiempo, RPG, Engranajes, Plasma, Aventura, Synthwave y Estrellada](docs/img/esferas.png)
 
@@ -22,7 +22,7 @@ El sistema sigue el estilo **Marea Solsticial**: pixel art nocturno junto al mar
 
 | Gesto | En la esfera | En una app o un menú |
 |---|---|---|
-| Deslizar desde el borde de arriba | Ajustes rápidos: brillo, Bluetooth, silencio, siempre encendida, linterna y batería | |
+| Deslizar desde el borde de arriba | Ajustes rápidos: brillo, modo noche, silencio, siempre encendida, linterna, buscar el móvil y conectar | |
 | Deslizar desde el borde de abajo | Lanzador de apps | |
 | Deslizar a izquierda o derecha | Esfera siguiente o anterior | |
 | Mantener el dedo | Selector de esferas | |
@@ -48,7 +48,7 @@ Todas ocupan la pantalla entera, respetan sus esquinas redondeadas y van a 30 fp
 | 2 | Túnel | 7 segmentos del color complementario, en el fondo oscuro del túnel |
 | 3 | Lava | dígitos oscuros con borde luminoso entre las bolas de lava |
 | 4 | Vida | horas encima de minutos, de células inmortales; al cambiar el minuto, los viejos se disuelven en la simulación |
-| 5 | HUD | interfaz sci-fi: hora, temperatura del chip, señal WiFi, tiempo encendido y anillo de segundos; glitch cada minuto |
+| 5 | HUD | interfaz sci-fi: hora, temperatura del chip, batería, tiempo encendido y anillo de segundos; glitch cada minuto |
 | 6 | Aventura | viaje en pixel art con parallax, lago con reflejos y luz según la hora real (amanecer, día, atardecer, noche con faroles y luciérnagas) |
 | 29 | Dunas | un desierto de puntos de luz sobre negro, visto en perspectiva, con dunas que avanzan despacio; la hora flota en el cielo hecha de puntos. El dedo ilumina la arena y un toque lanza una onda. Color, forma de las dunas, tamaño de la hora, puntos y brillo se eligen en la app |
 | 30 | Mariposa | una partícula de luz sigue las ecuaciones del caos de Lorenz y dibuja en 3D sus dos alas, girando despacio sobre negro; cada hora empieza de nuevo. Arrastrar gira la figura y un toque lanza otra partícula casi en el mismo sitio, que acaba separándose (el efecto mariposa). En la app se eligen el atractor (Lorenz, Aizawa, Thomas o Halvorsen), el color, dónde va la hora, el largo de la estela y el brillo |
@@ -67,7 +67,6 @@ Todas ocupan la pantalla entera, respetan sus esquinas redondeadas y van a 30 fp
 
 | # | Esfera | Descripción |
 |---|--------|-------------|
-| 9 | WiFi | la hora en grande sobre un espectro tenue de las redes WiFi de alrededor |
 | 12 | Sakura | cerezo en flor junto a un estanque: pétalos que caen revoloteando y ondas donde tocan el agua |
 | 13 | Synthwave | sol a franjas, rejilla de neón, palmeras, números cromados |
 | 14 | Coloso | reloj de arena del tamaño de una torre visto desde abajo; la arena tarda una hora en caer |
@@ -82,34 +81,35 @@ Todas ocupan la pantalla entera, respetan sus esquinas redondeadas y van a 30 fp
 | 25 | Disfruta | un prado al atardecer mecido por el viento, sin hora: solo «Disfruta» |
 | 26 | El escultor | tus pasos de hoy esculpen la estatua de un atleta vencedor, en un templo al estilo de las vasijas griegas de figuras rojas: un escultor la talla con mazo y cincel y la figura sale de la piedra cada 10 % del objetivo; al cumplirlo luce su corona de oro mientras el escultor descansa agotado contra una columna. La estatua sale de fotos reales de museos (dominio público) |
 | 27 | Trueno y peluches | un día de un guitarrista de thrash metal en pixel art de 16 bits, de dormir abrazado a un peluche rosa al concierto y la pizza; siete escenas animadas que cambian con la hora |
-| 28 | Mis esferas | la tuya: una foto o un GIF de tu galería, con la hora digital a tu gusto (fuente, tamaño, sitio, color, contorno, segundos y fecha). Se hace en la app y se guarda en la microSD |
+| 28 | Mis esferas | la tuya: una foto o un GIF de tu galería, con la hora digital a tu gusto (fuente, tamaño, sitio, color, contorno, segundos y fecha). Se hace en la app y se guarda en la memoria del reloj |
 
-Los números 10, 16 y 20 están **retirados** (El grito, Acuario y Cuento) y no se vuelven a usar, para que ningún reloj cambie de esfera al actualizar.
+Los números 9, 10, 16 y 20 están **retirados** (WiFi, El grito, Acuario y Cuento) y no se vuelven a usar, para que ningún reloj cambie de esfera al actualizar.
 
 **¿Quieres hacer la tuya?** `python tools/new_face.py burbujas "Burbujas"` crea una esfera a pantalla completa que ya funciona, lista para cambiarla. La guía está en la wiki: [Crear una esfera](https://github.com/CarlosNS/c6-fx-clock/wiki/Crear-una-esfera).
 
 ## El móvil
 
-App Android **Marea** (Android 10 o superior), con la misma página de control que sirve el reloj:
+App Android **Marea** (Android 10 o superior), con la misma página de control que se abre en el navegador:
 
 - **Conexión permanente:** mientras el reloj está cerca, la app se queda conectada por Bluetooth (con un aviso fijo de Android, como cualquier app de reloj). Al conectar le pone la hora y el tiempo de su ciudad, y lo repite cada 30 minutos. Si el reloj se aleja o se apaga, la app vuelve a conectar sola cuando reaparece.
 - **Música y llamadas:** con el permiso de leer notificaciones, el reloj muestra lo que suena en cualquier app de música (y la controla: reproducir, pausa, pistas y volumen) y avisa de las llamadas entrantes, que se pueden rechazar o silenciar desde la muñeca. No pide permisos de teléfono ni de contactos.
 - **Con el estilo del reloj:** Inicio con los avisos y la esfera que se ve; Esferas con vista previa de cada una (y un ojo para sacarla del cambio automático); Alarmas que se crean, cambian y borran, con etiqueta, interruptor y animación; **órdenes de voz** (mantén BOOT y habla: el móvil lo entiende y el reloj pregunta antes de hacerlo); **buscar el reloj** (suena y parpadea, y la app dice lo cerca que está) y, desde el reloj, **buscar el móvil**; un tablón de **novedades**; Archivos para mirar la microSD; Ajustes con idioma (español o inglés, en el reloj y en la app) y **actualizaciones** del reloj y de la propia app por internet.
-- **Mis esferas:** crea esferas con una foto o un GIF de la galería, encuádralas a la pantalla y elige cómo se ve la hora, con vista previa exacta. Se guardan en la microSD del reloj y con copia en el móvil para restaurarlas.
-- Se empareja una vez, con la clave de 6 cifras que aparece en el reloj. La primera vez, una **introducción** guía en el reloj (idioma, gestos, el QR de la app) y en la app (emparejar, segundo plano, permisos).
+- **Mis esferas:** crea esferas con una foto o un GIF de la galería, encuádralas a la pantalla y elige cómo se ve la hora, con vista previa exacta. Se guardan en la memoria del reloj (unos 18 MB, sin microSD), con copia en el móvil para restaurarlas; la app enseña el espacio libre y lo que ocupa cada una, y avisa si una no cabe.
+- Se empareja una vez, con la clave de 6 cifras que aparece en el reloj. La primera vez, una **introducción** guía en el reloj (idioma, buscar una versión nueva por WiFi si quieres, gestos, el QR de la app) y en la app (emparejar, segundo plano, permisos).
 
 ## Instalar y actualizar
 
-- **Primera vez, por USB:** abre <https://carlosns.github.io/c6-fx-clock/flasher/> en Chrome o Edge y pulsa *Instalar el reloj*. Después, conecta el móvil a la red WiFi **Marea** (clave `mareamarea`) y abre `http://192.168.4.1` para darle tu WiFi, o empareja la app.
-- **Por internet:** *Actualizaciones → Buscar actualización*, en la app o en la página. El reloj se reinicia en modo actualización, descarga la imagen comprobando proyecto, tamaño y SHA-256 y vuelve a su modo. Si algo falla, se queda con la versión que tenía.
+- **Primera vez, por USB:** abre <https://carlosns.github.io/c6-fx-clock/flasher/> en Chrome o Edge y pulsa *Instalar el reloj*. Después, empareja la app Android.
+- **Desde el móvil:** *Actualizaciones → Buscar actualización*, en la app. El móvil descarga la imagen y se la pasa al reloj por Bluetooth.
+- **Sin móvil, por WiFi:** *Ajustes → Sistema → Actualizar por WiFi*, en el reloj. Se reinicia en modo actualización, se conecta a la red guardada (o te deja elegir una y escribir la clave en la pantalla), mira si hay versión nueva y pregunta antes de instalarla. Comprueba proyecto, tamaño y SHA-256; si algo falla, se queda con la versión que tenía. Es el único momento en que el reloj usa el WiFi.
 - **Vuelta atrás automática:** una versión nueva tiene que funcionar 30 s para quedar confirmada; si se cuelga antes, el reloj vuelve solo a la anterior.
 
 `python tools/build_webflasher.py` (tras `pio run`) genera `webflasher/marea.bin` (instalación completa) y `webflasher/marea-ota.bin` (solo el firmware). La flash de 32 MB tiene dos huecos de 7 MB para las actualizaciones y una partición de datos de 18 MB para más adelante.
 
 ## Hora, tiempo y microSD
 
-- **Hora:** la ponen el móvil o internet (NTP), y la guarda el reloj de hardware de la placa, que sigue contando con el reloj apagado.
-- **Tiempo:** [Open-Meteo](https://open-meteo.com), gratis y sin clave. Lo trae el móvil o el propio reloj por WiFi, cada 10 minutos; gana el dato más reciente. La ciudad se elige en *Esferas → Tiempo → Opciones* de la app o la página; en la app, *Seguir al móvil* hace que sea la de donde esté el móvil (ubicación aproximada, solo si lo activas).
+- **Hora:** la pone el móvil (o internet, al actualizar por WiFi), y la guarda el reloj de hardware de la placa, que sigue contando con el reloj apagado.
+- **Tiempo:** [Open-Meteo](https://open-meteo.com), gratis y sin clave. Lo trae el móvil, cada 30 minutos mientras está conectado. La ciudad se elige en *Esferas → Tiempo → Opciones* de la app o la página; en la app, *Seguir al móvil* hace que sea la de donde esté el móvil (ubicación aproximada, solo si lo activas).
 - **microSD:** la app Archivos muestra carpetas y archivos, borra y formatea. Su botón **USB** reinicia el reloj como disco USB para el ordenador; se vuelve al reloj con BOOT, expulsando el disco o desconectando el cable.
 
 ## Desarrollo
@@ -117,21 +117,21 @@ App Android **Marea** (Android 10 o superior), con la misma página de control q
 ```bash
 pio run -t upload                 # compilar y flashear (ESP-IDF 5.5 con PlatformIO, puerto COM7)
 python tools/bootlog.py           # reinicia el reloj y muestra su arranque
-cd tests && python -m pytest -m now --ignore=wifi   # tests unitarios
+cd tests && python -m pytest -m now   # tests unitarios
 ```
 
 ```
-transportes   web.c (HTTP + WebSocket)     ble.c (GATT, NimBLE)     console.c (serie)
+transportes   ble.c (GATT, NimBLE)     console.c (serie)
 control       control.c (órdenes de texto y estado JSON)   settings.c (tabla de ajustes)
               ota.c / update.c (actualizaciones)   bootmode.c (normal / actualización / USB)
 sistema       sys.c (vistas, lanzador, ajustes rápidos)   input.c (gestos)   ui.c (estilo Marea Solsticial)
               app_*.c (apps)   alarm.c   steps.c   audio.c (ES8311)   phone.c (música y llamadas)
-servicios     net.c (WiFi)   clock.c (hora)   weather.c (tiempo)   usbdisk.c (modo USB)
+servicios     net.c + upd_ui.c (WiFi, solo al actualizar)   clock.c (hora)   weather.c (tiempo)   usbdisk.c (modo USB)
 pantalla      main.c (bucle a 30 fps, reposo, botón)   fx_*.c (esferas)   gfx.c   lcd_co5300.c
 placa         board.c   pmu_axp2101.c   rtc_pcf85063.c   touch_ft3168.c   imu_qmi8658.c
 ```
 
-- **Órdenes:** todo se controla con mensajes de texto (`bri 80`, `fx 3`, `loc 37.38 -5.98 Sevilla`, `ui launcher`…), iguales por WiFi, Bluetooth y consola serie. La lista está en `src/control.h`.
+- **Órdenes:** todo se controla con mensajes de texto (`bri 80`, `fx 3`, `loc 37.38 -5.98 Sevilla`, `ui launcher`…), iguales por Bluetooth y por la consola serie. La lista está en `src/control.h`.
 - **Pantalla:** el sistema y Plasma dibujan a 410×502; las demás esferas, en un lienzo de 274×336 que se amplía ×1,5 al enviar, porque escribir la PSRAM es lo que más cuesta. Detalles en la wiki, página *Arquitectura*.
 - **App:** `cd android && gradlew assembleRelease` (JDK 21 y el SDK de Android; la firma necesita `android/keystore.properties`, que no está en git).
 

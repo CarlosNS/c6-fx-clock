@@ -543,7 +543,10 @@ class MainActivity : ComponentActivity() {
                 val only = if (all) null else f.keys().asSequence().toSet()
                 val r = runCatching { CustomFaces.send(l, d, only) { reply(JSONObject().put("t", "save").put("pct", it)) } }
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                reply(JSONObject().put("t", "save").put("ok", r.isSuccess).put("msg", r.exceptionOrNull()?.message ?: ""))
+                val e = r.exceptionOrNull()
+                // it is on the phone either way: say so when the watch had no room for it
+                val msg = if (e is CustomFaces.NoRoom) "guardada en el móvil; ${e.message}" else e?.message ?: ""
+                reply(JSONObject().put("t", "save").put("ok", r.isSuccess).put("msg", msg))
             }
         }
         /**

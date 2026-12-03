@@ -102,21 +102,21 @@ Mientras dura la transferencia, el reloj no atiende otras órdenes (salvo `ota a
 
 El reloj nunca manda «Service Changed», ni cuando una versión nueva cambia sus servicios: ese aviso desordenaba la pila Bluetooth de Android durante la conexión. Si a la copia de los servicios que guarda el móvil le falta alguna característica, la app la descarta y los vuelve a leer.
 
-## Archivos a la microSD (Mis esferas)
+## Archivos a la memoria del reloj (Mis esferas)
 
 Las esferas propias de la app llegan igual que el firmware, por la característica **Firmware**, en «modo archivo» (`bleota.c`):
 
-1. Orden `file begin <tamaño> <sha256 en hex> <ruta>`. Solo se aceptan rutas dentro de `/esferas/` y hasta 3 MB. El reloj monta la tarjeta (y la deja montada hasta el final), reserva el archivo en la PSRAM y responde `{"t":"file","st":"ready","win":N}`, o `{"t":"file","st":"err","msg":…}` (por ejemplo, `el reloj no tiene microSD`).
+1. Orden `file begin <tamaño> <sha256 en hex> <ruta>`. Solo se aceptan rutas dentro de `/esferas/` y hasta 3 MB. El reloj comprueba que cabe en su memoria (LittleFS en la partición `storage`, `store.c`), abre `<ruta>.part` y responde `{"t":"file","st":"ready","win":N}`, o `{"t":"file","st":"err","msg":…}`. Si no cabe: `{"t":"file","st":"err","msg":"no queda espacio en el reloj","code":"space","free":B}`. El archivo anterior con esa ruta se queda hasta que el nuevo está entero, así que el nuevo tiene que caber completo.
 2. Trozos `<desplazamiento, 4 bytes little-endian><datos>` y `{"t":"file","st":"ack","off":N}`, como en la actualización.
-3. Con todo recibido, comprueba el SHA-256, escribe el archivo en la microSD (creando las carpetas) y manda `{"t":"file","st":"done"}`.
+3. Cada trozo se escribe en `<ruta>.part` según llega. Con todo recibido, comprueba el SHA-256, lo pone en su sitio (sustituye al anterior de una vez) y manda `{"t":"file","st":"done"}`; si falla, lo borra.
 
 `file abort` cancela. La app manda primero la imagen (`bg.jpg`, o `anim.bin` para un GIF) y después `face.json`, y termina con `cust reload <número>`. Las órdenes `cust …` están en [[Arquitectura]]. La lista que guarda el reloj llega con `cust list`:
 
 ```json
-{"t":"cust","sd":"ok","sel":2,"list":[{"id":1,"name":"Playa"},{"id":2,"name":"Gato"}]}
+{"t":"cust","st":"ok","sd":"ok","free":17301504,"total":18743296,"sel":2,"list":[{"id":1,"name":"Playa","size":98304},{"id":2,"name":"Gato","size":2150400}]}
 ```
 
-`sd` es `ok`, `none` (sin tarjeta) o `bad` (no se puede leer).
+`st` es `ok` o `bad` (la memoria no funciona). `free` son los bytes que puede ocupar un archivo nuevo (ya descontados 128 KB que LittleFS necesita libres), `total` el tamaño de la memoria y `size` lo que ocupa cada esfera. `sd` repite `st` para las versiones de la app de cuando se guardaban en la microSD; un firmware anterior a 3.0.0-beta.15 no manda `st` ni los tamaños, y su `sd` habla de la tarjeta (`ok`, `none` o `bad`). La app comprueba el espacio antes de mandar una esfera.
 
 ## Una sincronización
 

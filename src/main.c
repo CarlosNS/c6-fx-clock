@@ -35,9 +35,7 @@
 #include "hal/usb_serial_jtag_ll.h"
 #include "batlog.h"
 #include "usbdisk.h"
-#include "web.h"
 #include "weather.h"
-#include "wifi_config.h"
 #include "alarm.h"
 #include "audio.h"
 #include "input.h"
@@ -48,6 +46,7 @@
 #include "find.h"
 #include "app_plug.h"
 #include "steps.h"
+#include "store.h"
 #include "sys.h"
 #include "trans.h"
 #include "ui.h"
@@ -92,6 +91,14 @@ app_state_t g_app = {
     .cr_num = 16,
     .bal_num = 10,
     .bal_sound = 1,
+    .kl_hue = 190,       // "Caleidoscopio": gold, 3 mirrors on the whole screen, shards, gravity, a mandala per minute
+    .kl_tube = 3,
+    .kl_sect = 6,
+    .kl_view = 1,
+    .kl_num = 1,
+    .kl_spin = 1,
+    .kl_grav = 1,
+    .kl_min = 1,
     .cr_turb = 10,
     .cr_bri = 90,
     .lz_bri = 90,
@@ -114,11 +121,28 @@ static inline uint32_t now_ms(void)
 }
 
 static bool s_force_off;  // the PWR key turned the screen off: even "always on" waits for the next wake
+static bool s_home_when_dark;  // ...and once it has faded out, back to the face (sys_home_on_lock)
 
+static void *volatile s_dg_waker;
 void app_wake(void)
 {
+    s_dg_waker = __builtin_return_address(0);
     s_force_off = false;
+    s_home_when_dark = false;  // woken during the fade: stay where it was
     g_app.wake_until = now_ms() + g_app.wake_secs * 1000;
+}
+
+static volatile int s_dg_fade, s_dg_asleep, s_dg_eff;
+
+static bool screen_awake(uint32_t now);
+void main_diag(void)
+{
+    uint32_t now = now_ms();
+    printf("awakediag aon=%d pairing=%d keep=%d wake_in=%ld force_off=%d bri_override=%d fade=%d asleep=%d eff=%d awake=%d view=%d\n",
+           g_app.always_on, g_app.pairing_code, sys_keep_awake(), (long)(int32_t)(g_app.wake_until - now), s_force_off,
+           g_app.bri_override, s_dg_fade, s_dg_asleep, s_dg_eff, screen_awake(now), (int)sys_view());
+    printf("awakediag waker=%p boot=%d sd_touched=%d sd=%d\n", s_dg_waker, gpio_get_level(BOARD_PIN_BUTTON), sd_touched(),
+           g_app.sd_state);
 }
 
 static bool screen_awake(uint32_t now)
@@ -160,28 +184,9 @@ static void draw_splash(uint32_t t)
     int dots = (int)(t / 400) % 4;
     char wait[8] = "";
     for (int i = 0; i < dots; i++) wait[i] = '.';
-    bool wifi = net_enabled();  // the saved network is known even with the Wi-Fi off: say nothing about it then
-    int rows = (wifi && (g_app.sta_ip[0] || g_app.sta_ssid[0]) ? 1 : 0) + (g_app.ap_ip[0] ? 1 : 0);
-    ui_panel(40, 196, UI_W - 80, 104 + rows * 64, MS_PANEL, MS_LINEA, 3, true);
+    ui_panel(40, 196, UI_W - 80, 104, MS_PANEL, MS_LINEA, 3, true);
     ui_print_c(&ui_vt, 1, UI_W / 2, 210, TR("En la app Marea, busca:", "In the Marea app, look for:"), MS_GRIS, false);
     ui_print_c(&ui_jersey, 3, UI_W / 2, 238, ble_name()[0] ? ble_name() : wait, MS_CREMA, false);
-    int y = 292;
-    if (!wifi) {
-    } else if (g_app.sta_ip[0]) {
-        ui_print_c(&ui_vt, 1, UI_W / 2, y, TR("En tu WiFi:", "On your Wi-Fi:"), MS_GRIS, false);
-        ui_print_c(&ui_vt, 2, UI_W / 2, y + 22, g_app.sta_ip, MS_VERDE, false);
-        y += 64;
-    } else if (g_app.sta_ssid[0]) {
-        char b[48];
-        snprintf(b, sizeof(b), TR("conectando a %s%s", "joining %s%s"), g_app.sta_ssid, wait);
-        ui_print_c(&ui_vt, 1, UI_W / 2, y + 10, b, MS_GRIS, false);
-        y += 64;
-    }
-    if (g_app.ap_ip[0]) {
-        ui_print_c(&ui_vt, 1, UI_W / 2, y, TR("o su WiFi " AP_SSID ", clave " AP_PASS, "or its Wi-Fi " AP_SSID ", key " AP_PASS),
-                   MS_GRIS, false);
-        ui_print_c(&ui_vt, 2, UI_W / 2, y + 22, g_app.ap_ip, MS_CREMA, false);
-    }
     lcd_flush_native();
 }
 
@@ -191,8 +196,6 @@ static void draw_overlay(uint16_t *fb, int fx)
     gfx_text(fb, 4, 4, fx_list[fx].name, rgb565(255, 255, 255), 1);
     snprintf(buf, sizeof(buf), "%d fps", g_app.fps);
     gfx_text(fb, g_lcd_w - 4 - gfx_text_width(buf, 1), 4, buf, rgb565(120, 255, 160), 1);
-    const char *ip = g_app.sta_ip[0] ? g_app.sta_ip : g_app.ap_ip;
-    gfx_text(fb, (g_lcd_w - gfx_text_width(ip, 1)) / 2, g_lcd_h - 11, ip, rgb565(200, 200, 220), 1);
 }
 
 static void draw_toast(uint16_t *fb, uint32_t now)
@@ -611,6 +614,7 @@ static void pkey_tap(uint32_t now)
     if (screen_awake(now)) {
         s_force_off = true;
         g_app.wake_until = now;
+        s_home_when_dark = true;  // unlocking shows the face; switched once dark, not during the fade
     } else {
         app_wake();
     }
@@ -695,9 +699,10 @@ void app_main(void)
     settings_load();
     batlog_init();
     boot_mode_t mode = boot_mode_init();
-    // Wi-Fi and Bluetooth run together in every mode but UPDATE (a one-shot boot that only fetches
-    // an update)
-    bool use_wifi = mode != BOOT_UPDATE && mode != BOOT_USB, use_ble = use_wifi;
+    // Normal use: Bluetooth, never Wi-Fi (only the UPDATE boot starts the radio, to fetch an update)
+    bool use_ble = mode != BOOT_UPDATE && mode != BOOT_USB;
+    // The watch's own storage (store.c: Mis esferas), not needed by the one-shot modes
+    if (use_ble) store_init();
     // Bluetooth is compiled in but not always used: then give its static RAM (~15 KB) back to the
     // heap. Irreversible until the next reboot, and changing mode always reboots.
     if (!use_ble) {
@@ -711,9 +716,8 @@ void app_main(void)
     esp_pm_config_t pm = {.max_freq_mhz = 240, .min_freq_mhz = 80, .light_sleep_enable = false};
     if (esp_pm_configure(&pm) != ESP_OK) ESP_LOGW(TAG, "power management not available");
 
-    // The screen first, so the framebuffers get the big contiguous blocks of RAM. Update mode keeps
-    // one buffer to leave room for HTTPS.
-    lcd_init(mode == BOOT_UPDATE ? 1 : 2);
+    // The screen first, so the framebuffers get the big contiguous blocks of RAM
+    lcd_init(2);
     fx_common_init();
     clock_init();
     steps_init();
@@ -732,25 +736,23 @@ void app_main(void)
 
     charge_only();  // plugged in while off: only the charge scene, unless PWR is pressed
     update_boot_check();
-    net_load_saved_ssid();  // known even in Bluetooth mode (it is the network updates use)
+    net_load_saved_ssid();  // the network "Actualizar por WiFi" uses, for the status
     g_app.wake_until = now_ms() + SPLASH_MS + g_app.wake_secs * 1000;  // show the splash and the clock once at boot
     pmu_pwrkey_init();  // the PWR key: short press = screen off/on, held = switch off (poll_pwrkey)
     if (intro_wanted()) intro_play(g_app.brightness);  // started from off: the power-on animation first
     draw_splash(0);
     lcd_set_brightness(g_app.brightness);
 
-    if (use_wifi) {
-        web_start();
-        clock_start_sntp();
-        weather_init();
-    }
+    weather_init();
     if (use_ble) ble_start();
-    sd_check();  // the microSD icon in the status bar
+    // (the microSD is not looked at here: a card that has been read draws ~6 mA from then on, app_files.c)
     touch_wake_init();
     tunnel_enter();  // builds its lookup tables once
-    ESP_LOGI(TAG, "Free heap after start: %u (internal RAM %u, largest block %u)",
+    ESP_LOGI(TAG, "Free heap after start: %u (internal RAM %u, largest block %u; RTC fast %u, largest %u)",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_RTCRAM),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_RTCRAM));
+    custom_migrate();  // once: the faces from the microSD into the storage
 
     // From here on the main loop must keep turning: if it stalls 8 s, the task watchdog reboots the
     // clock (and board_init() reports the step it was stuck in, see hang.h)
@@ -883,14 +885,11 @@ void app_main(void)
             g_app.bat_full = full;
             g_app.phone_linked = linked;
         }
-        // The status bar: Bluetooth blinks while the phone is away, and the Wi-Fi rune follows the link
+        // The status bar: Bluetooth blinks while the phone is away
         {
             static uint32_t blink_t;
-            static bool had_ip;
-            bool ip = g_app.sta_ip[0] != 0;
-            if ((!g_app.phone_linked && now - blink_t >= 500) || ip != had_ip) {
+            if (!g_app.phone_linked && now - blink_t >= 500) {
                 blink_t = now;
-                had_ip = ip;
                 sys_dirty();
             }
         }
@@ -931,19 +930,26 @@ void app_main(void)
         fade += awake ? (int)dt * 1000 / FADE_IN_MS : -(int)dt * 1000 / FADE_OUT_MS;
         fade = fade < 0 ? 0 : fade > 1000 ? 1000 : fade;
         int eff = bri * fade / 1000;
+        s_dg_fade = fade;
+        s_dg_asleep = panel_asleep;
+        s_dg_eff = eff;
         if (eff != cur_bri) {
             lcd_set_brightness(eff);
             cur_bri = eff;
         }
         if (!awake && fade == 0) {  // asleep: no rendering at all, just watch the button
             STAGE_MAIN(8);
+            if (s_home_when_dark) {
+                s_home_when_dark = false;
+                sys_home_on_lock();
+            }
             if (!panel_asleep) {
                 lcd_sleep(true);
                 panel_asleep = true;
-                if (use_wifi) net_power(false);
                 g_app.screen_off = true;
                 ble_link_pace(false);
                 touch_wake_arm(true);
+                if (!g_app.tap_wake) touch_sleep(true);  // nothing will listen to it: let it hibernate
             }
             if (s_touch_irq) {  // a touch on the sleeping screen: wake it (next pass draws), as the "tap" setting says
                 s_touch_irq = false;
@@ -954,7 +960,7 @@ void app_main(void)
             }
             if (!screen_awake(now)) touch_wake_rearm();
             button_wake_rearm();
-            batlog_tick(now, false, g_app.sta_ip[0] != 0, use_wifi && net_ap_on());
+            batlog_tick(now, false);
             if (have_imu) poll_raise(now, az);
             if (g_app.dirty) {
                 g_app.dirty = false;
@@ -977,23 +983,18 @@ void app_main(void)
             STAGE_MAIN(9);
             light_sleep_allow(false);
             touch_wake_arm(false);
+            touch_sleep(false);
             g_app.screen_off = false;
             ble_link_pace(true);
-            static uint32_t sd_t;
-            if (now - sd_t > 30000) {  // a card may have gone in or out while the screen was off
-                sd_t = now;
-                sd_check();
-            }
             lcd_sleep(false);
             panel_asleep = false;
             if (g_app.tips < 8 && sys_view() == VIEW_FACE) {  // the edge hints, the first few times
                 s_hint_until = now + 3000;
                 settings_set("tips", g_app.tips + 1);
             }
-            if (use_wifi) net_power(true);
             sys_dirty();
         }
-        batlog_tick(now, true, g_app.sta_ip[0] != 0, use_wifi && net_ap_on());
+        batlog_tick(now, true);
         if (s_pkey_show) {  // PWR held: the power-off scene over everything
             ui_begin(lcd_native_fb());
             bye_hold(now, pkey_permille(now));

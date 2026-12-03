@@ -62,6 +62,24 @@ bool pmu_log_status(void)
     return true;
 }
 
+// Constant charge current, REG 62h bits 4:0: 0x08 = 200 mA. The board comes charging at 400 mA, about
+// 2C for its battery (a full charge counted about 200 mAh on 26/11/2026): 1C heats and wears it less
+#define CHARGE_ICC 0x08
+
+void pmu_charger_init(void)
+{
+    // REG 18h bit 1: battery charger on. The AXP2101 keeps its registers while it has the battery, so
+    // a measurement that stops the charger ("battest") and is cut short by a reset or a flash would
+    // leave the watch unable to charge until the battery is unplugged. Nothing else turns it off
+    int v = reg(0x18);
+    if (v >= 0 && !(v & 0x02)) {
+        ESP_LOGW(TAG, "charger was off (18h = 0x%02X): turning it on", v);
+        i2c_reg_write(AXP_ADDR, 0x18, (uint8_t)(v | 0x02));
+    }
+    int icc = reg(0x62);
+    if (icc >= 0 && (icc & 0x1F) != CHARGE_ICC) i2c_reg_write(AXP_ADDR, 0x62, (uint8_t)((icc & ~0x1F) | CHARGE_ICC));
+}
+
 int pmu_power_on_source(void) { return reg(0x20); }
 
 void pmu_power_off(void)
@@ -99,6 +117,16 @@ int pmu_pwrkey_poll(void)
     st &= 0x8F;
     if (st) i2c_reg_write(AXP_ADDR, REG_IRQ_ST2, (uint8_t)st);
     return st;
+}
+
+int pmu_reg(int r) { return reg((uint8_t)r); }
+
+bool pmu_reg_write(int r, int v) { return i2c_reg_write(AXP_ADDR, (uint8_t)r, (uint8_t)v); }
+
+int pmu_vbat_raw(void)
+{
+    uint8_t v[2];
+    return i2c_reg_read(AXP_ADDR, REG_VBAT_H, v, 2) ? ((v[0] & 0x3F) << 8) | v[1] : -1;
 }
 
 void pmu_diag(void)

@@ -5,7 +5,6 @@
 #include "app.h"
 #include "esp_log.h"
 #include "fx.h"
-#include "net.h"
 #include "nvs.h"
 
 static const char *TAG = "settings";
@@ -29,8 +28,6 @@ void settings_face_speed(int fx)
 {
     if (fx >= 0 && fx < FX_COUNT && s_fx_speed[fx]) g_app.speed = s_fx_speed[fx];
 }
-
-static void on_wifi(void) { net_enable(g_app.wifi_on); }
 
 static const setting_t SETTINGS[] = {
     {"fx", &g_app.fx, 0, FX_COUNT - 1, true, on_fx},
@@ -69,6 +66,20 @@ static const setting_t SETTINGS[] = {
     {"gcan", &g_app.bal_num, 3, 25, true, NULL},
     {"gcie", &g_app.bal_sky, 0, 1, true, NULL},
     {"gson", &g_app.bal_sound, 0, 1, true, NULL},
+    {"kart", &g_app.kl_art, 0, 4, true, NULL},      // "Caleidoscopio" face (fx_kaleido.c)
+    {"khue", &g_app.kl_hue, 0, 359, true, NULL},
+    {"ktub", &g_app.kl_tube, 2, 3, true, NULL},
+    {"ksec", &g_app.kl_sect, 3, 12, true, NULL},
+    {"kref", &g_app.kl_refl, 0, 1, true, NULL},
+    {"kvis", &g_app.kl_view, 0, 1, true, NULL},
+    {"kpie", &g_app.kl_piece, 0, 4, true, NULL},
+    {"kcan", &g_app.kl_num, 0, 2, true, NULL},
+    {"kgir", &g_app.kl_spin, 0, 3, true, NULL},
+    {"ksen", &g_app.kl_dir, 0, 1, true, NULL},
+    {"kgra", &g_app.kl_grav, 0, 1, true, NULL},
+    {"kmin", &g_app.kl_min, 0, 1, true, NULL},
+    {"khor", &g_app.kl_time, 0, 2, true, NULL},
+    {"kest", &g_app.kl_tstyle, 0, 2, true, NULL},
     {"raise", &g_app.raise_wake, 0, 1, true, NULL},  // raise the wrist to turn the screen on
     {"tap", &g_app.tap_wake, 0, 2, true, NULL},      // touch the dark screen: 0 nothing, 1 one tap, 2 double tap
     {"voice", &g_app.voice, 0, 1, true, NULL},
@@ -77,7 +88,6 @@ static const setting_t SETTINGS[] = {
     {"cust", &g_app.cust, 0, 9999, true, NULL},     // the custom face shown by "Mis esferas"      // voice commands through the phone (hold BOOT)
     {"lang", &g_app.lang, 0, 1, true, NULL},          // 0 Spanish, 1 English
     {"dnd", &g_app.dnd, 0, 1, true, NULL},            // do not disturb
-    {"wifi", &g_app.wifi_on, 0, 1, true, on_wifi},    // the watch's own Wi-Fi radio
     {"vol", &g_app.volume, 0, 100, true, NULL},       // speaker volume
     {"goal", &g_app.step_goal, 1000, 50000, true, NULL},  // daily steps goal
     {"steps", &g_app.steps_on, 0, 1, true, NULL},         // count steps (off: the accelerometer rests)

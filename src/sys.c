@@ -41,6 +41,14 @@ static void set_view(view_t v)
 }
 
 void sys_home(void) { set_view(VIEW_FACE); }
+
+void sys_home_on_lock(void)
+{
+    if (s_alert_on) return;  // a call, an alarm or the first-run guide stay until they end
+    if (s_view == VIEW_APP && s_cur && s_cur->close) s_cur->close();
+    s_view = VIEW_FACE;
+    s_force = true;  // (no app_wake: the screen is going off)
+}
 void sys_open_quick(void) { set_view(VIEW_QUICK); }
 
 static ui_scroll_t s_launch_scroll;
@@ -240,10 +248,10 @@ static int s_quick_pressed = -1;
 static bool s_bri_drag;
 
 // Tile icons, 16 x 16 like the apps' (palette letters in ui.c)
-static const char *const QI_WIFI[16] = {
-    "................", "....kkkkkkkk....", "..kkcccccccckk..", ".kcckkkkkkkkcck.", "kckk..kkkk..kkck",
-    ".k..kkcccckk..k.", "...kcckkkkcck...", "....kk.kk.kk....", "......kcck......", "......kcck......",
-    ".......kk.......", "................", "................", "................", "................", "................"};
+static const char *const QI_BELL[16] = {
+    "................", ".......kk.......", "......kOOk......", ".....kOOOOk.....", "....kOOOOOOk....",
+    "....kOOOOOOk....", "....kOOOOOOk....", "...kOOOOOOOOk...", "...kOOOOOOOOk...", "..kOOOOOOOOOOk..",
+    "..kkkkkkkkkkkk..", "......kOOk......", ".......kk.......", "................", "................", "................"};
 static const char *const QI_MOON[16] = {
     "................", ".....kkkk.......", "...kkOOOk.......", "..kOOOOk........", ".kOOOOk.........",
     ".kOOOk..........", "kOOOOk..........", "kOOOOk..........", "kOOOOOk.......k.", ".kOOOOOkk...kk..",
@@ -305,11 +313,8 @@ static bool quick_draw(void)
     int hx = Q_BAR_X + Q_BAR_W * g_app.brightness / 100;
     ui_panel(hx - 9, Q_BAR_Y - 6, 18, 28, s_bri_drag ? MS_ORO2 : MS_CREMA, MS_ORO, 2, false);
     // Tiles
-    // Wi-Fi: off by default (the phone brings everything); on, it says whether it reached the network
-    const char *wst = !g_app.wifi_on ? TR("apagado", "off") : g_app.sta_ip[0] ? TR("conectado", "connected")
-                                                         : g_app.ap_ip[0] ? TR("red propia", "own network") : TR("buscando", "searching");
-    quick_tile_draw(0, QI_WIFI, "WiFi", wst, g_app.wifi_on, g_app.wifi_on && g_app.sta_ip[0]);
-    quick_tile_draw(1, QI_MOON, TR("Silencio", "Silent"), g_app.dnd ? TR("activo", "on") : TR("apagado", "off"), g_app.dnd, false);
+    quick_tile_draw(0, QI_MOON, TR("Noche", "Night"), g_app.night_on ? TR("activo", "on") : TR("apagado", "off"), g_app.night_on, false);
+    quick_tile_draw(1, QI_BELL, TR("Silencio", "Silent"), g_app.dnd ? TR("activo", "on") : TR("apagado", "off"), g_app.dnd, false);
     quick_tile_draw(2, QI_SUN, TR("Pantalla", "Screen"), g_app.always_on ? TR("siempre encendida", "always on") : TR("normal", "normal"), g_app.always_on, false);
     quick_tile_draw(3, icon_torch, TR("Linterna", "Flashlight"), TR("abrir", "open"), false, false);
     quick_tile_draw(4, QI_PHONE, TR("Buscar", "Find"),
@@ -348,7 +353,7 @@ static void quick_event(const ui_event_t *e)
         break;
     case EV_TAP:
         switch (quick_tile(e->x, e->y)) {
-        case 0: settings_set("wifi", !g_app.wifi_on); break;
+        case 0: settings_set("non", !g_app.night_on); break;
         case 1: settings_set("dnd", !g_app.dnd); break;
         case 2: settings_set("aon", !g_app.always_on); break;
         case 3: trans_start(T_COVER_FROM_RIGHT); sys_open_app(5); return;  // flashlight

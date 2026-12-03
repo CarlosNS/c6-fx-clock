@@ -22,10 +22,13 @@
 #include "net.h"
 #include "nvs.h"
 #include "ota.h"
+#include "pmu_axp2101.h"
+#include "upd_ui.h"
+#include "clock.h"
 
 static const char *TAG = "update";
 
-#define WIFI_LIMIT_MS 30000            // joining the network (a mesh node without DHCP costs 20 s)
+#define WIFI_LIMIT_MS 45000            // joining the network (a mesh node without DHCP costs 10 s)
 #define DOWNLOAD_LIMIT_US (300 * 1000000LL)  // the whole image; beyond that the old firmware stays
 #define URL_MAX 200
 #define CHUNK 4096
@@ -109,6 +112,34 @@ static bool url_allowed(const char *u)
     return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
 }
 
+void update_request_here(const char *url)
+{
+    if (!url || !url_allowed(url) || strlen(url) >= URL_MAX) url = UPDATE_MANIFEST_URL;
+    put_str("upd_url", url);
+    put_str("upd_ask", "1");
+    boot_mode_switch(BOOT_UPDATE);
+}
+
+// "3.0.0-beta.15" against "3.0.0": numbers first; then a version without a tag is newer than any with
+// one, and tags compare by name (alpha < beta < rc) and then by their number. <0, 0 or >0.
+int update_version_cmp(const char *a, const char *b)
+{
+    unsigned va[3] = {0}, vb[3] = {0};
+    char ta[16] = "", tb[16] = "";
+    unsigned na = 0, nb = 0;
+    sscanf(a, "%u.%u.%u", &va[0], &va[1], &va[2]);
+    sscanf(b, "%u.%u.%u", &vb[0], &vb[1], &vb[2]);
+    for (int i = 0; i < 3; i++)
+        if (va[i] != vb[i]) return va[i] < vb[i] ? -1 : 1;
+    const char *da = strchr(a, '-'), *db = strchr(b, '-');
+    if (!da || !db) return !da && !db ? 0 : !da ? 1 : -1;
+    sscanf(da + 1, "%15[a-zA-Z].%u", ta, &na);
+    sscanf(db + 1, "%15[a-zA-Z].%u", tb, &nb);
+    int c = strcmp(ta, tb);
+    if (c) return c;
+    return na == nb ? 0 : na < nb ? -1 : 1;
+}
+
 bool update_request(const char *url, const char **msg)
 {
     if (strlen(url) >= URL_MAX) return *msg = "La dirección es demasiado larga", false;
@@ -116,6 +147,7 @@ bool update_request(const char *url, const char **msg)
     char ssid[33];
     if (!net_has_sta_config(ssid, sizeof(ssid))) return *msg = "El reloj no tiene ninguna red WiFi guardada", false;
     put_str("upd_url", url);
+    put_str("upd_ask", "");  // asked from the phone or the page: it was confirmed there
     return true;
 }
 
@@ -142,11 +174,32 @@ static void screen(const char *line1, const char *line2, int percent)
     lcd_flush_native();
 }
 
+static bool s_ask;  // started from the watch's settings: ask before installing and explain the outcome
+
 static void finish(const char *state, const char *to, const char *line2)
 {
     put_str("upd_st", state);
     if (to) put_str("upd_to", to);
     ESP_LOGI(TAG, "Result: %s%s%s", state, to ? " -> " : "", to ? to : "");
+    if (s_ask && strcmp(state, "updated") != 0) {  // the person is looking: say it in words, until a tap
+        char body[160];
+        const char *t = TR("Sin cambios", "No change");
+        if (strcmp(state, "up_to_date") == 0) {
+            t = TR("Al día", "Up to date");
+            snprintf(body, sizeof(body), TR("Tienes la última versión:\n%s", "You have the latest version:\n%s"), esp_app_get_description()->version);
+        } else if (strcmp(state, "no_internet") == 0) {
+            t = TR("Sin internet", "No internet");
+            snprintf(body, sizeof(body), "%s", TR("La red no da salida a internet. Las que piden entrar en una página (hoteles, aeropuertos) no sirven.",
+                                                  "The network gives no way to the internet. Those that ask you to sign in on a page (hotels, airports) do not work."));
+        } else if (strcmp(state, "bad_manifest") == 0) {
+            t = TR("No se pudo mirar", "Could not check");
+            snprintf(body, sizeof(body), "%s", TR("No se pudo leer qué versión hay. Prueba más tarde.", "Could not read which version there is. Try later."));
+        } else {
+            snprintf(body, sizeof(body), "%s", TR("La descarga no salió bien. Sigue con la versión que tenías.", "The download went wrong. It keeps the version it had."));
+        }
+        updui_ask(t, body, NULL, TR("Volver", "Back"), UI_BTN_MAIN, 20000);
+        boot_mode_switch(boot_mode_return());
+    }
     screen(strcmp(state, "updated") == 0 ? TR("Actualizado", "Updated") : strcmp(state, "up_to_date") == 0 ? TR("Al día", "Up to date")
                                                                                                          : TR("Sin cambios", "No change"),
            line2, -1);
@@ -191,20 +244,35 @@ void update_run(void)
     const char *running = esp_app_get_description()->version;
     ESP_LOGI(TAG, "Update mode, free heap %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
     get_str("upd_url", url, URL_MAX);
+    char ask[4];
+    get_str("upd_ask", ask, sizeof(ask));
+    s_ask = ask[0] == '1';
     put_str("upd_url", "");  // one attempt per request
+    put_str("upd_ask", "");
     next_attempt();
     put_str("upd_from", running);
     put_str("upd_to", "");
     if (!url[0]) finish("bad_manifest", NULL, "no hay manifiesto");
     put_str("upd_st", "running");
 
-    screen(TR("Actualizar", "Update"), TR("conectando al WiFi", "connecting to Wi-Fi"), -1);
-    g_app.wifi_on = 1;  // this boot exists to use the Wi-Fi (not saved: the setting stays as it was)
-    net_start();
-    for (int t = 0; !g_app.sta_ip[0]; t += 250) {
-        if (t >= WIFI_LIMIT_MS) finish("no_wifi", NULL, "sin WiFi");
-        vTaskDelay(pdMS_TO_TICKS(250));
+    net_init();
+    if (s_ask) {
+        // From the watch: the saved network, or one picked and typed here; giving up changes nothing
+        if (!updui_connect()) {
+            put_str("upd_st", "none");
+            boot_mode_switch(boot_mode_return());
+        }
+    } else {
+        screen(TR("Actualizar", "Update"), TR("conectando al WiFi", "connecting to Wi-Fi"), -1);
+        char ssid[33], pass[65];
+        if (!net_saved(ssid, sizeof(ssid), pass, sizeof(pass))) finish("no_wifi", NULL, "sin WiFi");
+        net_join(ssid, pass);
+        for (int t = 0; net_state() != NET_UP; t += 250) {
+            if (t >= WIFI_LIMIT_MS || net_state() == NET_BAD_PASS || net_state() == NET_NOT_FOUND) finish("no_wifi", NULL, "sin WiFi");
+            vTaskDelay(pdMS_TO_TICKS(250));
+        }
     }
+    clock_start_sntp();  // the time, while we are at it (the battery-backed clock keeps it)
 
     // Manifest
     screen(TR("Actualizar", "Update"), TR("buscando versión nueva", "looking for a new version"), -1);
@@ -240,8 +308,13 @@ void update_run(void)
     cJSON_Delete(m);
     if (!ok || !url_allowed(img_url)) finish("bad_manifest", NULL, "manifiesto no valido");
     ESP_LOGI(TAG, "Offered %s (%u bytes), running %s", version, (unsigned)size, running);
-    if (strcmp(version, running) == 0) finish("up_to_date", version, running);
+    // Never back to an older version (a test build newer than the published one stays)
+    if (update_version_cmp(version, running) <= 0) finish("up_to_date", running, running);
     if (size < 1024 || size > ota_max_size()) finish("bad_image", version, "tamano no valido");
+    if (s_ask && !updui_offer(running, version, size)) {
+        put_str("upd_st", "none");
+        boot_mode_switch(boot_mode_return());
+    }
 
     // Image: streamed into the other slot, hashed on the way
     char line[72];

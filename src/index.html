@@ -434,16 +434,16 @@ body.nowatch #hfcard,body.nowatch .tiles,body.nowatch #findcard{display:none}
       <div class="row hide" id="appmicrow"><div class="t"><b data-en="Microphone (voice commands)">Micrófono (órdenes de voz)</b><small id="appmic">--</small></div><button class="btn gold" id="appmicgo" data-en="Allow">Permitir</button></div>
     </div>
   </div>
-  <p class="lbl" data-en="Watch Wi-Fi">WiFi del reloj</p>
+  <p class="lbl" data-en="Network to update">Red para actualizar</p>
   <div class="list">
-    <div class="row hide" id="wifirow"><div class="t"><b>WiFi</b><small data-en="Off uses much less battery: the time, weather and updates come through the phone">Apagado gasta mucha menos batería: la hora, el tiempo y las actualizaciones llegan por el móvil</small></div><input type="checkbox" class="sw" id="wifi" aria-label="WiFi del reloj"></div>
-    <div class="row"><div class="t"><b data-en="Network">Red</b><small id="wst">--</small></div><button class="btn" id="wedit" data-en="Change">Cambiar</button></div>
+    <div class="row"><div class="t"><b data-en="Wi-Fi network">Red WiFi</b><small id="wst">--</small></div><button class="btn" id="wedit" data-en="Change">Cambiar</button></div>
     <div class="row col hide" id="wform">
       <input type="text" id="wssid" placeholder="Nombre de la red WiFi" data-en-ph="Wi-Fi network name" autocomplete="off">
       <input type="password" id="wpass" placeholder="Contraseña" data-en-ph="Password">
-      <button class="btn gold full" id="wgo">Conectar el reloj a esta red</button>
+      <button class="btn gold full" id="wgo" data-en="Save this network">Guardar esta red</button>
     </div>
   </div>
+  <p class="dim small" style="margin:2px" data-en="The watch only uses Wi-Fi to update itself without the phone, from Settings › System › Update over Wi-Fi. It can also ask for the network there.">El reloj solo usa el WiFi para actualizarse sin el móvil, desde Ajustes › Sistema › Actualizar por WiFi. También puede pedirte la red allí.</p>
 </section>
 
 <!-- ============================================================ Ajustes › Actualizaciones -->
@@ -476,17 +476,10 @@ body.nowatch #hfcard,body.nowatch .tiles,body.nowatch #findcard{display:none}
     <div class="row hide" id="batrow"><div class="t"><b data-en="Battery">Batería</b><small id="bat">--</small></div></div>
     <div class="row"><div class="t"><b data-en="Firmware">Firmware</b><small id="otainfo">--</small></div><span class="j" style="font-size:22px" id="ver">--</span></div>
     <div class="row"><div class="t"><b data-en="Performance">Rendimiento</b><small><span id="fps">--</span> fps · <span id="heap">--</span> KB <span data-en="free">libres</span></small></div></div>
-    <div class="row"><div class="t"><b data-en="Debug info on screen">Info de depuración en pantalla</b><small data-en="Face name, fps and IP">Nombre de la esfera, fps e IP</small></div><input type="checkbox" class="sw" id="ovl" aria-label="Info de depuración"></div>
+    <div class="row"><div class="t"><b data-en="Debug info on screen">Info de depuración en pantalla</b><small data-en="Face name and fps">Nombre de la esfera y fps</small></div><input type="checkbox" class="sw" id="ovl" aria-label="Info de depuración"></div>
     <div class="row"><div class="t"><b data-en="Reset settings">Restablecer ajustes</b><small data-en="The watch's settings back to the factory values; the language stays">Los ajustes del reloj vuelven a los de fábrica; el idioma se queda</small></div><button class="btn" id="reset" style="color:var(--coral)" data-en="Reset">Restablecer</button></div>
     <div class="row col"><div class="t"><b data-en="Step counter calibration">Calibrar el podómetro</b><small id="slogst" data-en="Records the accelerometer to the microSD while you walk a number of steps you count yourself">Graba el acelerómetro en la microSD mientras das un número de pasos que cuentas tú</small></div><button class="btn" id="slog" data-en="Start recording">Empezar a grabar</button></div>
     <div class="row" id="moderow"><div class="t"><b data-en="Connection mode">Modo de conexión</b><small id="modetxt"></small></div><button class="btn" id="tomode">Cambiar</button></div>
-    <div class="row col" id="wifionly">
-      <div class="t"><b data-en="Update over Wi-Fi (file)">Actualizar por WiFi (archivo)</b><small data-en="Pick marea-ota.bin from the webflasher folder. If the new version failed to start, the watch goes back to the previous one by itself.">Elige marea-ota.bin de la carpeta webflasher. Si la versión nueva fallase al arrancar, el reloj vuelve solo a la anterior.</small></div>
-      <input type="file" id="otafile" accept=".bin" style="font-size:16px;color:var(--gris)">
-      <button class="btn full" id="otago" disabled data-en="Update firmware">Actualizar firmware</button>
-      <div class="bar hide" id="otabar"><div id="otafill"></div></div>
-      <div class="dim" id="otast"></div>
-    </div>
   </div>
   <p class="dim small" style="margin:2px" data-en="BOOT button: with the screen off it turns it on; on, a short press goes back.">Botón BOOT: con la pantalla apagada, la enciende; encendida, una pulsación corta vuelve atrás.</p>
 </section>
@@ -576,6 +569,38 @@ body.nowatch #hfcard,body.nowatch .tiles,body.nowatch #findcard{display:none}
       <div class="inline" style="justify-content:space-between"><span class="tt" data-en="How many">Cantidad</span><span class="j" style="font-size:24px" id="gcanv"></span></div>
       <input type="range" id="gcan" min="3" max="25">
       <div class="row"><div class="t"><b data-en="Pop sound">Sonido al explotar</b><small data-en="Tap a balloon to pop it">Toca un globo para explotarlo</small></div><input type="checkbox" class="sw" id="gson" aria-label="Sonido al explotar"></div>
+    </div>
+    <div class="hide stack" id="ownkl" data-opts="kl">
+      <span class="tt" data-en="Finish">Acabado</span>
+      <div class="dsw" id="kartb" role="group" aria-label="Acabado">
+        <button data-v="0" aria-label="Oro" style="background:linear-gradient(90deg,#000,#8a6420,#d9a845,#fff0c2)"></button>
+        <button data-v="1" aria-label="Cristal" style="background:linear-gradient(90deg,#000,#3a4258,#c8d7ff,#fff)"></button>
+        <button data-v="2" aria-label="Nácar" style="background:linear-gradient(90deg,#1a1820,#c9b6d9,#bfe3dc,#fff4ea)"></button>
+        <button data-v="3" aria-label="Tinta" style="background:linear-gradient(90deg,#000,#06262c,#0f5662,#7fd6e6)"></button>
+        <button data-v="4" aria-label="Joyas" style="background:linear-gradient(90deg,#123a8c,#0d5e45,#7a1430,#f6e3a1)"></button>
+      </div>
+      <div class="inline" style="justify-content:space-between"><span class="tt" data-en="Hue (ink and pearl)">Tono (tinta y nácar)</span><span class="j" style="font-size:24px" id="khuev"></span></div>
+      <input type="range" id="khue" min="0" max="359" step="5" style="background:linear-gradient(90deg,#f33,#ff3,#3f3,#3ff,#33f,#f3f,#f33)">
+      <span class="tt" data-en="Mirrors">Espejos</span>
+      <div class="seg full" id="ktubb" role="group" aria-label="Espejos"><button data-v="3" data-en="3: mosaic">3: mosaico</button><button data-v="2" data-en="2: mandala">2: mandala</button></div>
+      <div class="row"><div class="t"><b data-en="Symmetry">Simetría</b><small data-en="Only with 2 mirrors">Solo con 2 espejos</small></div><select id="ksec" aria-label="Simetría"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="10">10</option><option value="12">12</option></select></div>
+      <span class="tt" data-en="Reflection (2 mirrors)">Reflejo (2 espejos)</span>
+      <div class="seg full" id="krefb" role="group" aria-label="Reflejo (2 espejos)"><button data-v="0" data-en="Mirror">Espejo</button><button data-v="1" data-en="Pinwheel">Molinillo</button></div>
+      <span class="tt" data-en="Viewer">Visor</span>
+      <div class="seg full" id="kvisb" role="group" aria-label="Visor"><button data-v="1" data-en="Whole screen">Pantalla entera</button><button data-v="0" data-en="Circle">Círculo</button></div>
+      <div class="row"><div class="t"><b data-en="Pieces">Piezas</b></div><select id="kpie" aria-label="Piezas"><option value="0" data-en="Shards">Esquirlas</option><option value="1" data-en="Crystals">Cristales</option><option value="2" data-en="Beads">Cuentas</option><option value="3" data-en="Oil">Aceite</option><option value="4" data-en="Petals">Pétalos</option></select></div>
+      <span class="tt" data-en="How many">Cantidad</span>
+      <div class="seg full" id="kcanb" role="group" aria-label="Cantidad"><button data-v="0" data-en="Few">Pocas</button><button data-v="1" data-en="Normal">Normal</button><button data-v="2" data-en="Full">Lleno</button></div>
+      <span class="tt" data-en="Tube turning">Giro del tubo</span>
+      <div class="seg full" id="kgirb" role="group" aria-label="Giro del tubo"><button data-v="0" data-en="Still">Parado</button><button data-v="1" data-en="Slow">Lento</button><button data-v="2" data-en="Medium">Medio</button><button data-v="3" data-en="Fast">Rápido</button></div>
+      <span class="tt" data-en="Direction">Sentido</span>
+      <div class="seg full" id="ksenb" role="group" aria-label="Sentido"><button data-v="0" data-en="Clockwise">Horario</button><button data-v="1" data-en="Anticlockwise">Antihorario</button></div>
+      <span class="tt" data-en="Time">Hora</span>
+      <div class="seg full" id="khorb" role="group" aria-label="Hora"><button data-v="0" data-en="Big">Grande</button><button data-v="1" data-en="Small">Pequeña</button><button data-v="2" data-en="Hidden">Oculta</button></div>
+      <span class="tt" data-en="Time style">Estilo de la hora</span>
+      <div class="seg full" id="kestb" role="group" aria-label="Estilo de la hora"><button data-v="0" data-en="Black lens">Lente negra</button><button data-v="1" data-en="Plain">Sencilla</button><button data-v="2" data-en="Cut out">Recortada</button></div>
+      <div class="row"><div class="t"><b data-en="Wrist gravity">Gravedad de la muñeca</b><small data-en="Tip the watch and the pieces fall that way">Inclina el reloj y las piezas caen hacia ese lado</small></div><input type="checkbox" class="sw" id="kgra" aria-label="Gravedad de la muñeca"></div>
+      <div class="row"><div class="t"><b data-en="A mandala per minute">Un mandala por minuto</b><small data-en="Each minute has its own pattern; off: the pieces drift freely">Cada minuto tiene su propio dibujo; si no, las piezas van a la deriva</small></div><input type="checkbox" class="sw" id="kmin" aria-label="Un mandala por minuto"></div>
     </div>
     <div class="hide stack" id="ownwx" data-opts="wx">
       <div id="wxst">--</div>
@@ -692,7 +717,7 @@ for(let h=0;h<24;h++)for(const s of['nst','nen'])$(s).add(new Option(String(h).p
 // The slider's filled part, flat (no gradient look): a hard stop between gold and the empty track
 function fill(e){if(e.classList.contains('hue'))return;const p=(e.value-e.min)/(e.max-e.min)*100;e.style.background=`linear-gradient(90deg,var(--oro) ${p}%,var(--off) ${p}%)`}
 function bind(id,cmd,fmt){const e=$(id);e.oninput=()=>{lastUser=Date.now();if(fmt)$(id+'v').textContent=fmt(e.value);if(e.type==='range')fill(e);send(cmd+' '+(e.type==='checkbox'?(e.checked?1:0):e.value));vis()}}
-bind('spd','spd',v=>v+' %');bind('bri','bri',v=>v+' %');bind('auto','auto');bind('ovl','ovl');bind('h24','h24');bind('steps','steps');bind('aon','aon');bind('raise','raise');bind('wifi','wifi');bind('wks','wks');bind('tap','tap');
+bind('spd','spd',v=>v+' %');bind('bri','bri',v=>v+' %');bind('auto','auto');bind('ovl','ovl');bind('h24','h24');bind('steps','steps');bind('aon','aon');bind('raise','raise');bind('wks','wks');bind('tap','tap');
 // Voice commands: the setting lives on the watch; in the app, switching it on also asks for the microphone
 $('voice').onchange=()=>{lastUser=Date.now();const on=$('voice').checked;send('voice '+(on?1:0));status.voice=on?1:0;
  if(L.kind==='android'){if(on&&!JSON.parse(ClockBridge.info()).mic)ClockBridge.allowVoice();appInfo()}};
@@ -710,8 +735,8 @@ function slogShow(){const on=status.slog!==undefined;$('slog').textContent=on?tr
  $('slogst').textContent=on?tr(`Grabando: ${status.slog} muestras (unos ${Math.round(status.slog/21)} s)`,`Recording: ${status.slog} samples (about ${Math.round(status.slog/21)} s)`)
   :tr('Graba el acelerómetro en la microSD mientras das un número de pasos que cuentas tú','Records the accelerometer to the microSD while you walk a number of steps you count yourself')}
 $('reset').onclick=()=>{if(!ask(tr('¿Restablecer los ajustes?','Reset the settings?'),
- tr('Los ajustes del reloj vuelven a los de fábrica: brillo 80 %, modo noche de 23 a 7 h al 10 %, apagado a los 10 s, levantar la muñeca y un toque para encender, 24 h con segundos, volumen 70 %, sin no molestar, WiFi y voz apagados, objetivo de 10.000 pasos, todas las esferas en el cambio automático (que queda apagado), velocidad 75 % y la esfera Plasma. Se quedan el idioma, los móviles emparejados, la red WiFi, las alarmas, los pasos y la hora.',
- 'The watch settings go back to the factory values: brightness 80 %, night mode 23 to 7 h at 10 %, off after 10 s, raise and one tap to wake, 24 h with seconds, volume 70 %, no do not disturb, Wi-Fi and voice off, a 10,000 steps goal, every face in the automatic change (which is off), speed 75 % and the Plasma face. The language, paired phones, Wi-Fi network, alarms, steps and time stay.'),
+ tr('Los ajustes del reloj vuelven a los de fábrica: brillo 80 %, modo noche de 23 a 7 h al 10 %, apagado a los 10 s, levantar la muñeca y un toque para encender, 24 h con segundos, volumen 70 %, sin no molestar, voz apagada, objetivo de 10.000 pasos, todas las esferas en el cambio automático (que queda apagado), velocidad 75 % y la esfera Plasma. Se quedan el idioma, los móviles emparejados, la red WiFi, las alarmas, los pasos y la hora.',
+ 'The watch settings go back to the factory values: brightness 80 %, night mode 23 to 7 h at 10 %, off after 10 s, raise and one tap to wake, 24 h with seconds, volume 70 %, no do not disturb, voice off, a 10,000 steps goal, every face in the automatic change (which is off), speed 75 % and the Plasma face. The language, paired phones, Wi-Fi network, alarms, steps and time stay.'),
  tr('Restablecer','Reset')))return;send('reset settings');setTimeout(poll,800)};bind('secs','secs');
 // Clasico: dial hue. The swatch mimics the dial's mid tone (same saturation as on the watch).
 const swatch=h=>$('chuesw').style.background=`hsl(${h} 62% 30%)`;
@@ -719,7 +744,7 @@ $('chue').oninput=()=>{lastUser=Date.now();swatch($('chue').value);send('chue '+
 $('ohue').oninput=()=>{lastUser=Date.now();send('ohue '+$('ohue').value)};
 // "Dunas" and "Mariposa": button groups (one value each) and sliders
 function segOn(g,v){for(const b of g.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===String(v))}
-for(const[id,cmd]of[['dcolb','dcol'],['danib','dani'],['dtimb','dtim'],['ddotb','ddot'],['lforb','lfor'],['lcolb','lcol'],['ltimb','ltim'],['cestb','cest'],['ccolb','ccol'],['ctimb','ctim'],['gcolb','gcol'],['gcieb','gcie']])for(const b of $(id).querySelectorAll('button'))b.onclick=()=>{lastUser=Date.now();segOn($(id),b.dataset.v);send(cmd+' '+b.dataset.v)};
+for(const[id,cmd]of[['dcolb','dcol'],['danib','dani'],['dtimb','dtim'],['ddotb','ddot'],['lforb','lfor'],['lcolb','lcol'],['ltimb','ltim'],['cestb','cest'],['ccolb','ccol'],['ctimb','ctim'],['gcolb','gcol'],['gcieb','gcie'],['kartb','kart'],['ktubb','ktub'],['krefb','kref'],['kvisb','kvis'],['kcanb','kcan'],['kgirb','kgir'],['ksenb','ksen'],['khorb','khor'],['kestb','kest']])for(const b of $(id).querySelectorAll('button'))b.onclick=()=>{lastUser=Date.now();segOn($(id),b.dataset.v);send(cmd+' '+b.dataset.v)};
 bind('dbri','dbri',v=>v+' %');
 // "Mariposa": the trail in points
 const lestTxt=v=>(v*100).toLocaleString(LANG?'en':'es')+tr(' puntos',' points');
@@ -730,6 +755,7 @@ bind('cnum','cnum',cnumTxt);bind('ctur','ctur',cturTxt);bind('cbri','cbri',v=>v+
 // "Globos"
 const gcanTxt=v=>(v/10).toFixed(1).replace('.',LANG?'.':',')+'×';
 bind('gcan','gcan',gcanTxt);bind('gson','gson');
+const khueTxt=v=>v+'°';bind('khue','khue',khueTxt);bind('kgra','kgra');bind('ksec','ksec');bind('kpie','kpie');bind('kmin','kmin');
 $('ohuereset').onclick=()=>{lastUser=Date.now();$('ohue').value=28;send('ohue 28')};
 $('chuereset').onclick=()=>{lastUser=Date.now();$('chue').value=146;swatch(146);send('chue 146')};
 function night(){lastUser=Date.now();$('nbrv').textContent=$('nbr').value+' %';fill($('nbr'));send(`night ${$('non').checked?1:0} ${$('nst').value} ${$('nen').value} ${$('nbr').value}`);vis()}
@@ -737,14 +763,14 @@ function night(){lastUser=Date.now();$('nbrv').textContent=$('nbr').value+' %';f
 // Options that only matter in some states
 function vis(){$('wksrow').classList.toggle('hide',$('aon').checked);$('nightopts').classList.toggle('hide',!$('non').checked)}
 $('wedit').onclick=()=>{$('wform').classList.toggle('hide');if(!$('wform').classList.contains('hide'))$('wssid').focus()};
-$('wgo').onclick=()=>{const n=$('wssid').value.trim();if(!n)return;if(send('wifi\n'+n+'\n'+$('wpass').value)){$('wst').textContent=mode==='wifi'?tr('Conectando a ','Connecting to ')+n+'…':tr('Red guardada: ','Saved network: ')+n;$('wpass').value='';$('wform').classList.add('hide')}};
+$('wgo').onclick=()=>{const n=$('wssid').value.trim();if(!n)return;if(send('wifi\n'+n+'\n'+$('wpass').value)){$('wst').textContent=tr('Red guardada: ','Saved network: ')+n;$('wpass').value='';$('wform').classList.add('hide')}};
 $('sync').onclick=()=>{if(syncTime()){$('sync').textContent=tr('Enviada ✓','Sent ✓');setTimeout(()=>$('sync').textContent=tr('Sincronizar','Sync'),2000)}};
 
 // Touch pad: absolute position (0..1000) plus relative movement, batched every 30 ms
 const pad=$('pad'),dot=$('touch');let down=false,px=0,py=0,ax=0,ay=0,nx=0,ny=0,timer=null;
 function pos(e){const r=pad.getBoundingClientRect();const x=Math.min(Math.max(e.clientX-r.left,0),r.width),y=Math.min(Math.max(e.clientY-r.top,0),r.height);dot.style.left=x+'px';dot.style.top=y+'px';nx=Math.round(x/r.width*1000);ny=Math.round(y/r.height*1000);return[e.clientX,e.clientY]}
 function flush(){if(!down){clearInterval(timer);timer=null;return}send(`drag ${nx} ${ny} ${Math.round(ax)} ${Math.round(ay)}`);ax-=Math.round(ax);ay-=Math.round(ay)}
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);down=true;[px,py]=pos(e);ax=ay=0;dot.style.display='block';send(`drag ${nx} ${ny} 0 0`);if(!timer)timer=setInterval(flush,L.kind==='wifi'?30:60)};
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);down=true;[px,py]=pos(e);ax=ay=0;dot.style.display='block';send(`drag ${nx} ${ny} 0 0`);if(!timer)timer=setInterval(flush,60)};
 pad.onpointermove=e=>{if(!down)return;const[x,y]=pos(e);ax+=x-px;ay+=y-py;px=x;py=y};
 pad.onpointerup=pad.onpointercancel=()=>{if(!down)return;flush();down=false;dot.style.display='none';send('up')};
 
@@ -769,36 +795,32 @@ let tick=null,up=false,lastCust=-1;
 window.curFaceRefresh=()=>{if(cur>=0)setFx(cur)};  // Mis esferas learnt the names (miesferas.js)
 function show(s,relang){status=s;
  if(s.lang!==undefined&&!relang&&Date.now()-lastUser>1500&&s.lang!==LANG)setLang(s.lang);
- BOARD=s.board||'s3amoled';$('fps').textContent=s.fps;$('ver').textContent=s.ver||'--';otaMax=s.otamax||0;
+ BOARD=s.board||'s3amoled';$('fps').textContent=s.fps;$('ver').textContent=s.ver||'--';
  $('otainfo').textContent=s.part?tr(`Desde ${s.part} · hueco libre ${dec1(s.otamax/1048576)} MB`,`Running from ${s.part} · ${dec1(s.otamax/1048576)} MB free slot`):'';$('heap').textContent=Math.round(s.heap/1024);
  let bat='';
  if(s.bat!==undefined){$('batrow').classList.remove('hide');bat=s.bat<0?(s.usb?tr('Sin batería · USB','No battery · USB'):''):`${s.bat} %`+(s.chg?tr(' · cargando',' · charging'):s.usb?' · USB':'');
   $('bat').textContent=(bat||'--')+(s.bmv>0?` · ${(s.bmv/1000).toFixed(2)} V`:'')}
  homeStatus(bat);
  tick=s.tv?{t:s.time.split(':').reduce((a,v)=>a*60+ +v,0),at:Date.now()}:null;clock();
- // Marea (S3) has Wi-Fi and Bluetooth at once: its Wi-Fi is always the real one, there are no modes
- mode=BOARD==='s3amoled'?'wifi':s.mode;$('wgo').textContent=mode==='wifi'?tr('Conectar el reloj a esta red','Connect the watch to this network'):tr('Guardar esta red para las actualizaciones','Save this network for updates');
- $('wst').innerHTML=mode!=='wifi'?(s.ssid?tr(`Guardada: <b>${esc(s.ssid)}</b>, solo para actualizarse`,`Saved: <b>${esc(s.ssid)}</b>, only for updates`):tr('Sin red guardada','No saved network'))
-  :s.wifi===0?(s.ssid?tr(`Guardada: ${esc(s.ssid)} · WiFi apagado`,`Saved: ${esc(s.ssid)} · Wi-Fi off`):tr('WiFi apagado','Wi-Fi off'))
-  :s.sip?tr(`Conectado a <b>${esc(s.ssid)}</b> (${s.sip})`,`Connected to <b>${esc(s.ssid)}</b> (${s.sip})`):(s.ssid?tr(`Buscando ${esc(s.ssid)}…`,`Looking for ${esc(s.ssid)}…`):tr('Sin red configurada','No network set up'));
+ // The watch's Wi-Fi is only for updating itself: the network it will use
+ mode=s.mode;$('wst').innerHTML=s.ssid?tr(`Guardada: <b>${esc(s.ssid)}</b>`,`Saved: <b>${esc(s.ssid)}</b>`):tr('Sin red guardada','No saved network');
  updStatus(s);
  if(!s.tv&&!synced)synced=syncTime();wxStatus(s);
  if(Date.now()-lastUser>1500){if(s.fx!==cur||(s.fx===28&&s.cust!==lastCust))setFx(s.fx);lastCust=s.cust;
   if(s.fxoff!==undefined&&(s.fxoff!==offM[0]||(s.fxoff2||0)!==offM[1])){offM=[s.fxoff,s.fxoff2||0];if(FX.length)renderOff()}
   for(const[k,v]of[['spd',s.spd],['bri',s.bri],['nbr',s.nbr]])if(document.activeElement!==$(k)){$(k).value=v;$(k+'v').textContent=v+' %';fill($(k))}
-  for(const k of['auto','ovl','h24','secs','non','aon','steps','gson'])if(s[k]!==undefined)$(k).checked=!!s[k];
+  for(const k of['auto','ovl','h24','secs','non','aon','steps','gson','kgra','kmin'])if(s[k]!==undefined)$(k).checked=!!s[k];
   if(s.raise!==undefined){$('raiserow').classList.remove('hide');$('raise').checked=!!s.raise}
   slogShow();
   if(s.goal!==undefined){$('goalrow').classList.remove('hide');if(document.activeElement!==$('goal'))$('goal').value=s.goal}
   if(s.voice!==undefined){$('voicebox').classList.remove('hide');$('voice').checked=!!s.voice}
   if(s.tap!==undefined){$('taprow').classList.remove('hide');if(document.activeElement!==$('tap'))$('tap').value=s.tap}
-  if(s.wifi!==undefined){$('wifirow').classList.remove('hide');$('wifi').checked=!!s.wifi}
-  for(const k of['wks','nst','nen','chue','ohue'])if(document.activeElement!==$(k)&&s[k]!==undefined)$(k).value=s[k];
+  for(const k of['wks','nst','nen','chue','ohue','ksec','kpie'])if(document.activeElement!==$(k)&&s[k]!==undefined)$(k).value=s[k];
   if(s.chue!==undefined)swatch($('chue').value);
-  for(const[k,id]of[['dcol','dcolb'],['dani','danib'],['dtim','dtimb'],['ddot','ddotb'],['lfor','lforb'],['lcol','lcolb'],['ltim','ltimb'],['cest','cestb'],['ccol','ccolb'],['ctim','ctimb'],['gcol','gcolb'],['gcie','gcieb']])if(s[k]!==undefined)segOn($(id),s[k]);
-  for(const[k,f]of[['dbri',v=>v+' %'],['lest',lestTxt],['lbri',v=>v+' %'],['cnum',cnumTxt],['ctur',cturTxt],['cbri',v=>v+' %'],['gcan',gcanTxt]])if(s[k]!==undefined&&document.activeElement!==$(k)){$(k).value=s[k];$(k+'v').textContent=f(s[k]);fill($(k))}
+  for(const[k,id]of[['dcol','dcolb'],['dani','danib'],['dtim','dtimb'],['ddot','ddotb'],['lfor','lforb'],['lcol','lcolb'],['ltim','ltimb'],['cest','cestb'],['ccol','ccolb'],['ctim','ctimb'],['gcol','gcolb'],['gcie','gcieb'],['kart','kartb'],['ktub','ktubb'],['kref','krefb'],['kvis','kvisb'],['kcan','kcanb'],['kgir','kgirb'],['ksen','ksenb'],['khor','khorb'],['kest','kestb']])if(s[k]!==undefined)segOn($(id),s[k]);
+  for(const[k,f]of[['dbri',v=>v+' %'],['lest',lestTxt],['lbri',v=>v+' %'],['cnum',cnumTxt],['ctur',cturTxt],['cbri',v=>v+' %'],['gcan',gcanTxt],['khue',khueTxt]])if(s[k]!==undefined&&document.activeElement!==$(k)){$(k).value=s[k];$(k+'v').textContent=f(s[k]);fill($(k))}
   vis()}
- $('moderow').classList.toggle('hide',BOARD==='s3amoled');$('wifionly').classList.toggle('hide',L.kind!=='wifi');$('tomode').textContent=s.mode==='wifi'?'Pasar a Bluetooth':'Pasar a WiFi';
+ $('moderow').classList.toggle('hide',BOARD==='s3amoled');$('tomode').textContent=s.mode==='wifi'?'Pasar a Bluetooth':'Pasar a WiFi';
  $('modetxt').textContent=MODE_TXT[s.mode]||''}
 // Android app, not connected: a card that says why and what to do. With the phone's Bluetooth off it
 // asks to switch it on (Android's own dialog, once each time the app opens); otherwise it says what
@@ -910,22 +932,6 @@ function updGo(){if(!offer||(appFirst()&&appOfferV))return;
 $('updgo').onclick=updGo;$('nupdgo').onclick=updGo;
 // The clock's time ticks here between status messages (over Bluetooth they come every few seconds)
 function clock(){if(!tick){$('clk').textContent=tr('sin hora','no time');return}const t=Math.floor(tick.t+(Date.now()-tick.at)/1000)%86400;$('clk').textContent=[t/3600,t/60%60,t%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')}
-// OTA: upload firmware.bin straight to /ota, then wait for the board to come back
-let otaMax=0,otaBusy=false;
-$('otafile').onchange=()=>{$('otago').disabled=!$('otafile').files.length;$('otast').textContent=''};
-$('otago').onclick=async()=>{const file=$('otafile').files[0];if(!file||otaBusy)return;
- const head=new Uint8Array(await file.slice(0,1).arrayBuffer());
- if(head[0]!==0xE9){$('otast').textContent=tr('Ese archivo no es un firmware de ESP32','That file is not an ESP32 firmware');return}
- if(otaMax&&file.size>otaMax){$('otast').textContent=tr('El archivo es demasiado grande para el reloj','The file is too big for the watch');return}
- otaBusy=true;$('otago').disabled=true;$('otabar').classList.remove('hide');$('otast').textContent=tr('Enviando…','Sending…');
- const x=new XMLHttpRequest();x.open('POST','/ota');
- x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);$('otafill').style.width=p+'%';$('otast').textContent=tr('Enviando… ','Sending… ')+p+' %'}};
- x.onload=()=>{if(x.status===200){$('otafill').style.width='100%';$('otast').textContent=tr('Instalado. El reloj se está reiniciando…','Installed. The watch is restarting…');waitBack()}else{otaBusy=false;$('otago').disabled=false;$('otast').textContent=x.responseText||tr('Error en la actualización','Update error')}};
- x.onerror=()=>{otaBusy=false;$('otago').disabled=false;$('otast').textContent=tr('Se perdió la conexión durante el envío','The connection was lost while sending')};
- x.send(file)};
-async function waitBack(){const t0=Date.now();await new Promise(r=>setTimeout(r,4000));
- for(;;){try{const s=await(await fetch('/status',{cache:'no-store'})).json();$('otast').textContent=tr('Listo: versión ','Done: version ')+s.ver;otaBusy=false;break}catch(e){if(Date.now()-t0>120000){$('otast').textContent=tr('El reloj tarda en volver; recarga la página en un momento','The watch is slow to come back; reload the page in a moment');otaBusy=false;break}await new Promise(r=>setTimeout(r,2000))}}}
-
 // The old ESP32-C6 clocks switch between Wi-Fi and Bluetooth modes (Marea has both at once)
 const MODE_TXT={wifi:'Ahora en WiFi. En Bluetooth se controla desde la app del móvil, sin WiFi. Para volver aquí: mantén BOOT 2 s en la pantalla de bienvenida.',
  ble:'Ahora en Bluetooth. En WiFi se controla desde el navegador, en la IP del reloj, y la app deja de verlo hasta que vuelva.'};
@@ -946,7 +952,7 @@ L.start({onState:u=>{up=u;offline();renderFind();homeStatus(u&&status.bat!==unde
 // What needs it (and only that) is greyed out while it is not connected; a tap on it says why instead of
 // seeming to work and being lost. A bar on top of every section says so too, and leads home.
 const NEEDS_WATCH=['#steps','#v-esferas>.panel.gold','#v-esferas>.list','#groups','#alarms','#aladd','#v-archivos .list','#crumbs','#v-pantalla .list','#v-hora .list',
- '#goalrow','#voicebox .list','#wifirow','#wedit','#wform','#updgo','#nupdgo','#sync','#ovl','#reset','#slog','#tomode','#otago','#langes','#langen'];
+ '#goalrow','#voicebox .list','#wedit','#wform','#updgo','#nupdgo','#sync','#ovl','#reset','#slog','#tomode','#langes','#langen'];
 for(const q of NEEDS_WATCH)for(const el of document.querySelectorAll(q)){const t=el.matches('input,select')||(el.matches('button')&&el.closest('.row'))?el.closest('.row')||el:el;t.dataset.watch=''}
 let toastT=0;
 function ptoast(t){const b=$('ptoast');b.textContent=t;b.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>b.classList.add('hide'),2600)}

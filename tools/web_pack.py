@@ -1,8 +1,8 @@
-"""Packs the control page's pictures and fonts (src/web/*) and the face picker's thumbnails
-(src/thumbs/*, as thumb/<name>) into src/web.pack, which the firmware embeds
-and serves at /a/<name> (src/web.c). PlatformIO runs it before every build (extra_scripts in
-platformio.ini); it only rewrites the pack when something changed. The Android app copies src/web/
-as it is (android/app/build.gradle.kts), so the pack is only for the watch.
+"""Packs the face picker's thumbnails (src/thumbs/*, as thumb/<name>) into src/web.pack, which the
+firmware embeds (src/web_assets.c). PlatformIO runs it before every build (extra_scripts in
+platformio.ini); it only rewrites the pack when something changed. The page's pictures and fonts
+(src/web/) go only into the Android app, which copies them as they are (android/app/build.gradle.kts):
+the watch has no web server.
 
 Format (little-endian): b"MPK1", u32 count, then per file: u8 name length, name (UTF-8), u32 offset,
 u32 size; then the file data. Offsets count from the start of the pack.
@@ -15,8 +15,8 @@ import struct
 
 def build(root):
     names, blobs = [], []
-    # the page's files as they are, and the face picker's thumbnails (tools/face_thumbs.py) as thumb/<name>
-    for folder, prefix in (("web", ""), ("thumbs", "thumb/")):
+    # the face picker's thumbnails (tools/face_thumbs.py) as thumb/<name>
+    for folder, prefix in (("thumbs", "thumb/"),):
         src = os.path.join(root, "src", folder)
         if not os.path.isdir(src):
             continue

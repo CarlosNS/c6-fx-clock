@@ -39,7 +39,6 @@ object VoiceCommands {
         }
         // Settings that are switched on or off
         if (has("no molestar", "do not disturb", "dont disturb")) return Action("dnd ${onOff(!off)}", state("no molestar", "do not disturb"))
-        if (has("wifi", "wi fi")) return Action("wifi ${onOff(!off)}", if (off) said("Apagar el WiFi", "Turn the Wi-Fi off") else said("Encender el WiFi", "Turn the Wi-Fi on"))
         if (has("siempre encendida", "pantalla siempre", "always on")) return Action("aon ${onOff(!off)}", state("pantalla siempre encendida", "always on"))
         if (has("modo noche", "modo nocturno", "night mode")) return Action("non ${onOff(!off)}", state("modo noche", "night mode"))
         if (has("cambio automatico", "automatico", "auto change", "automatic change", "change automatically"))

@@ -41,12 +41,12 @@ enum { FX_COMPAT, FX_WIDE, FX_NATIVE };
 #define WH LCD_WH
 #define WIDE_CORNER_R 80
 
-#define FX_COUNT 33
+#define FX_COUNT 34
 #define FX_CUSTOM 28  // "Mis esferas" (fx_custom.c)
 // Custom faces: "cust list|sel N|try N|del N|reload N" (true if it was one), and the list as JSON
 bool custom_command(const char *cmd);
 size_t custom_list_json(char *buf, size_t size);
-// The custom faces on the card: their numbers and names (sorted by number); 0 without a card
+// The custom faces (in the watch's storage, store.h): their numbers and names (sorted by number)
 int custom_list(int *ids, char (*names)[32], int max);
 // The same, remembered from the last read (read again only if the faces on the card changed)
 // Starts loading, in the background, the custom faces next to the current face in the swipe order
@@ -60,6 +60,8 @@ bool jpeg_decode(const uint8_t *src, size_t len, uint16_t *dst, int dw, int dh, 
 int custom_list_cached(const int **ids, const char (**names)[32]);
 // A file under /esferas was written or removed: the remembered list must be read again
 void custom_list_dirty(void);
+// Once, after the boot: the faces that were on the microSD (before the storage) copied into it
+void custom_migrate(void);
 extern const fx_t fx_list[FX_COUNT];
 _Static_assert(FX_COUNT <= 62, "g_app.fx_off/fx_off2 are two 31-bit masks: add a third before adding more faces");
 
@@ -119,8 +121,6 @@ void rpg_render(uint16_t *fb, uint32_t t, uint32_t dt);
 // Based on famous public-domain works
 void starry_enter(void);
 void starry_render(uint16_t *fb, uint32_t t, uint32_t dt);
-void wifimon_enter(void);
-void wifimon_render(uint16_t *fb, uint32_t t, uint32_t dt);
 void earthrise_enter(void);
 void earthrise_render(uint16_t *fb, uint32_t t, uint32_t dt);
 void sakura_enter(void);
@@ -162,6 +162,8 @@ void flow_enter(void);
 void flow_render(uint16_t *fb, uint32_t t, uint32_t dt);
 void balloons_enter(void);
 void balloons_render(uint16_t *fb, uint32_t t, uint32_t dt);
+void kaleido_enter(void);
+void kaleido_render(uint16_t *fb, uint32_t t, uint32_t dt);
 
 // Scratch memory shared by faces that need big lookup tables. Only one face runs at a time:
 // a face claims it in enter() (rebuilding its tables if another face used it in between).

@@ -32,5 +32,7 @@ typedef struct {
 void input_poll(uint32_t now_ms);
 // Next queued event; false when there are none
 bool input_next(ui_event_t *ev);
+// A whole tap at (x, y), as if a finger did it (console "tap x y", for the tests)
+void input_tap(int x, int y);
 // Drops a touch in progress (e.g. the one that woke the screen): no more events until it ends
 void input_swallow(void);

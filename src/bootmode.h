@@ -1,11 +1,12 @@
 #pragma once
 
-// Boot modes. Wi-Fi and Bluetooth always run together; the special boots are UPDATE and USB. BLE and WIFI
-// are kept as names because older apps, the tests and the status JSON use them: both mean "normal".
+// Boot modes. The normal one runs Bluetooth only (no Wi-Fi since 2026-12); the special boots are UPDATE
+// and USB. BLE and WIFI are kept as names because older apps and stored NVS values use them: both mean
+// "normal".
 typedef enum {
     BOOT_BLE,     // normal
     BOOT_WIFI,    // normal (same as BLE)
-    BOOT_UPDATE,  // one-shot: Wi-Fi client, fetch and apply an update, then back to the previous mode
+    BOOT_UPDATE,  // one-shot: Wi-Fi client (the only Wi-Fi left), fetch and apply an update, then back
     BOOT_USB,     // one-shot: the microSD card as a USB drive (usbdisk.c) until BOOT
 } boot_mode_t;
 

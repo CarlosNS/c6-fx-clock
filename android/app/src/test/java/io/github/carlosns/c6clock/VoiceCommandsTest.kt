@@ -38,8 +38,7 @@ class VoiceCommandsTest {
     @Test fun switches() {
         assertEquals("dnd 1", es("activa no molestar"))
         assertEquals("dnd 0", es("quita el no molestar"))
-        assertEquals("wifi 0", es("apaga el wifi"))
-        assertEquals("wifi 1", en("turn on the wi-fi"))
+        assertEquals(null, es("apaga el wifi"))  // the watch has no Wi-Fi to switch any more
         assertEquals("bri 50", es("pon el brillo al cincuenta por ciento"))
         assertEquals("bri 100", es("brillo al máximo"))
         assertEquals("vol 30", en("volume thirty"))
