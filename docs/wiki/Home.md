@@ -1,6 +1,6 @@
 ![Algunas esferas del reloj](https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/esferas.png)
 
-**Marea** es un reloj de pulsera con **28 esferas a pantalla completa** y apps propias, para la placa **Waveshare ESP32-S3-Touch-AMOLED-2.06** (AMOLED 410×502 táctil, batería, reloj de hardware, acelerómetro, altavoz y microSD). Se queda conectado al móvil por Bluetooth mientras está cerca, recibe la hora, el tiempo, la música y las llamadas, y se actualiza por internet, desde el móvil o por WiFi sin él.
+**Marea** es un reloj de pulsera con **30 esferas a pantalla completa** y apps propias, para la placa **Waveshare ESP32-S3-Touch-AMOLED-2.06** (AMOLED 410×502 táctil, batería, reloj de hardware, acelerómetro, altavoz y microSD). Se queda conectado al móvil por Bluetooth mientras está cerca, recibe la hora, el tiempo, la música y las llamadas, y se actualiza por internet, desde el móvil o por WiFi sin él.
 
 ## Empieza aquí
 

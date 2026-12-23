@@ -2,7 +2,7 @@
 
 ![Marea: el escaparate de esferas, el menú principal y una alarma sonando, en relojes sobre una noche junto al mar en pixel art](docs/img/social.png)
 
-Reloj de pulsera con **28 esferas a pantalla completa**, más las que hagas tú con una foto o un GIF, y apps propias, para la **Waveshare ESP32-S3-Touch-AMOLED-2.06** (AMOLED 410×502 táctil, batería, reloj de hardware, acelerómetro, altavoz y microSD). Funciona a 30 fps, se queda conectado al móvil por Bluetooth mientras está cerca y se actualiza por internet, desde el móvil o por WiFi sin él.
+Reloj de pulsera con **30 esferas a pantalla completa**, más las que hagas tú con una foto o un GIF, y apps propias, para la **Waveshare ESP32-S3-Touch-AMOLED-2.06** (AMOLED 410×502 táctil, batería, reloj de hardware, acelerómetro, altavoz y microSD). Funciona a 30 fps, se queda conectado al móvil por Bluetooth mientras está cerca y se actualiza por internet, desde el móvil o por WiFi sin él.
 
 ![Algunas esferas: Clásico, Tiempo, RPG, Engranajes, Plasma, Aventura, Synthwave y Estrellada](docs/img/esferas.png)
 
@@ -55,6 +55,7 @@ Todas ocupan la pantalla entera, respetan sus esquinas redondeadas y van a 30 fp
 | 31 | Corriente | miles de partículas siguen las corrientes de un campo de ruido Perlin y dejan trazos finos de luz sobre negro, como seda o humo; la hora aparece tejida en el propio flujo. Arrastrar crea un remolino y un toque suelta un puñado de partículas. En la app se eligen el estilo (seda, humo o río), el color, la hora (tejida, encima o solo al tocar), las partículas, la turbulencia y el brillo |
 | 32 | Globos | un cielo fotográfico que se mueve despacio y cambia con la hora del día (amanecer, día, atardecer y noche), la hora grande en blanco y globos de colores que suben por delante y por detrás; a veces pasa uno muy cerca. Tocar un globo lo explota con un «pop» y arrastrar sopla viento. En la app se eligen los colores de los globos, cuántos salen, el cielo y el sonido |
 | 33 | Caleidoscopio | esquirlas de cristal, oro o nácar dentro de un tubo, multiplicadas por espejos sobre negro puro; inclinas la muñeca y las piezas caen, y cada minuto forma su propio mandala. La hora, en cifras finas sobre una lente negra. Arrastrar en círculo gira el tubo y un toque lo agita. En la app se eligen el acabado (oro, cristal, nácar, tinta o joyas), los espejos (mosaico o mandala), las piezas, el giro y la hora |
+| 34 | Gato de tinta | un gato negro dibujado a tinta sobre amarillo, con la hora escrita a mano y una raya en el suelo que crece con los segundos. Cada poco hace una de las suyas: tira el último número de la hora, sigue una mosca hasta quedarse bizco, caza un punto rojo, se esconde o saca la lengua. De 21:00 a 07:00 duerme, solo con líneas sobre negro puro. Un toque lo acaricia (o le abre un ojo) |
 | 7 | RPG | batalla 3D estilo JRPG: arena con círculo rúnico, cristal guardián y grupo; las barras de turno marcan los segundos y cada minuto se lanza un hechizo con la hora como daño |
 
 **Basadas en obras famosas** (todas de dominio público; reinterpretaciones animadas, no copias):

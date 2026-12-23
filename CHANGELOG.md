@@ -4,6 +4,7 @@
 
 ### Próxima versión
 
+- **Esfera nueva, Gato de tinta (número 34):** un gato negro dibujado a tinta sobre amarillo liso que curiosea y, cada poco, hace una de las suyas: tira el último número de la hora, sigue una mosca, caza un punto rojo, se esconde o saca la lengua. De 21:00 a 07:00 duerme, solo con líneas sobre negro puro. Un toque lo acaricia.
 - **El reloj recuerda su último fallo.** Si se reinicia por un error, guarda qué tarea falló, por qué y dónde (las direcciones del backtrace), y lo conserva hasta que se le corta la corriente: lo dice al arrancar y con la orden de consola `why`. La consola gana también `stacks` (la pila que le sobra a cada tarea) y `crashtest` (un fallo a propósito, para probarlo).
 - **Arreglado:** Mis esferas podía reiniciar el reloj si, al entrar por primera vez tras arrancar, faltaba memoria para sus búferes (escribía en un puntero nulo). Ahora lo reintenta y mientras tanto dice «sin memoria». También descarta una animación con la tabla de fotogramas cortada.
 

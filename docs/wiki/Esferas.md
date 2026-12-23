@@ -1,4 +1,4 @@
-El reloj trae **28 esferas**, todas dibujadas por código a 30 fps y a pantalla completa, siguiendo las esquinas redondeadas de la pantalla. Además, con la app del móvil puedes hacer **las tuyas** con una foto o un GIF: ver [Mis esferas](#mis-esferas).
+El reloj trae **30 esferas**, todas dibujadas por código a 30 fps y a pantalla completa, siguiendo las esquinas redondeadas de la pantalla. Además, con la app del móvil puedes hacer **las tuyas** con una foto o un GIF: ver [Mis esferas](#mis-esferas).
 
 - Se cambian **deslizando** a izquierda o derecha, con una **pulsación corta de BOOT** (las dos siguen el orden del selector: por grupos y al final todas las de *Mis esferas*), en la app **Esferas** del reloj (o manteniendo el dedo en la esfera), desde la app del móvil o desde la página; con *cambio automático* pasan solas cada 30 s. En la app, **Esferas del cambio automático → Elegir** deja quitar las que no quieras que salgan solas: siguen disponibles a mano.
 - Las que tienen ajustes propios o son interactivas lo indican con los botones *Tocar* y *Opciones* de la sección Esferas de la app (ver [[Página de control]]).
@@ -166,6 +166,19 @@ En la app (*Esferas → Caleidoscopio → Opciones*) se elige:
 - **Giro del tubo** (parado, lento, medio o rápido) y su **sentido**.
 - **Hora:** grande, pequeña u oculta, y su estilo (lente negra, sencilla o recortada).
 - **Gravedad de la muñeca** y **un mandala por minuto** (si no, las piezas van a la deriva).
+
+### Gato de tinta
+
+*Número 34* — Un gato negro dibujado a tinta sobre un amarillo liso; su negro son píxeles apagados de la AMOLED. Los trazos tiemblan un poco, como en una animación hecha a mano, y la raya del suelo crece con los segundos. Mira a su alrededor, parpadea y, cada medio minuto o un minuto, hace una de las suyas:
+
+- **Travieso:** estira un brazo larguísimo, tira el último número de la hora y pone cara de inocente. También lo hace cada cinco minutos, al cambiar el minuto.
+- **Curioso:** sigue una mosca con la mirada hasta que se le posa en la nariz y se queda bizco.
+- **Juguetón:** acecha un punto rojo y salta sobre él.
+- **Gracioso:** se esconde y asoma solo los ojos, o se queda con la lengua fuera.
+
+De 21:00 a 07:00 la pantalla se queda en negro y el gato duerme, dibujado solo con líneas.
+
+Es interactiva: **tocar al gato** lo acaricia, **tocar el fondo** hace que mire ahí y, si duerme, abre un ojo.
 
 ## Naturaleza y espacio
 

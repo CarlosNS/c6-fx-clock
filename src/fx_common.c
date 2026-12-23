@@ -107,6 +107,9 @@ const fx_t fx_list[FX_COUNT] = {
     {.name = "CALEIDOSCOPIO", .res = FX_NATIVE, .opts = "kl", .enter = kaleido_enter, .render = kaleido_render,
      .label = "Caleidoscopio", .group = FX_G_ART, .hint = "Arrastra en círculo para girar el tubo; toca para agitar las piezas",
      .desc = "Esquirlas de cristal, oro o nácar dentro de un tubo, multiplicadas por espejos sobre negro puro. Gira la muñeca y las piezas caen; cada minuto forma su propio mandala."},
+    {.name = "GATO DE TINTA", .res = FX_WIDE, .enter = tinta_enter, .render = tinta_render,
+     .label = "Gato de tinta", .group = FX_G_ART, .hint = "Toca al gato para acariciarlo, o el fondo para que mire ahí",
+     .desc = "Un gato negro dibujado a tinta sobre amarillo: curiosea, juega y a veces tira un número de la hora. De 21:00 a 07:00 duerme sobre negro puro."},
 };
 
 const char *const fx_group_names[FX_G_COUNT] = {"Efectos", "Videojuegos", "Arte", "Naturaleza y espacio", "Relojes y útiles"};
