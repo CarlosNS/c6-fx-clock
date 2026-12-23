@@ -40,6 +40,7 @@ typedef struct {
     float cov[W + 2];  // coverage (0..1) of the row being drawn
     struct {
         float ax, ay, dx, dy, il, y0, y1;  // il: 1 / length
+        float s, e;        // slope (dx / dy); half the width of a row's stretch, < 0 if nearly flat
     } seg[MAXP];
     struct {
         int i, x0, x1;
@@ -159,27 +160,46 @@ static void row_out(int y, int x0, int x1, uint16_t c)
     }
 }
 
+// n pixels of one colour, two at a time: the screen is in PSRAM, where every write counts
+typedef uint32_t __attribute__((may_alias)) px2_t;
+static void flat(uint16_t *d, int n, uint16_t c)
+{
+    if (n > 0 && ((uintptr_t)d & 2)) *d++ = c, n--;
+    px2_t *q = (px2_t *)d, cc = c | (uint32_t)c << 16;
+    for (int i = n >> 1; i > 0; i--) *q++ = cc;
+    if (n > 0 && (n & 1)) *(uint16_t *)q = c;
+}
+
 // Fills the outline (even-odd): 4 lines per row, exact coverage at the ends of each span
 static void fill(uint16_t c)
 {
     const pt_t *p = B->p;
     float *cov = B->cov, miny = 1e9f, maxy = -1e9f;
-    for (int i = 0; i < s_n; i++) {
+    int ne = 0;
+    for (int i = 0, j = s_n - 1; i < s_n; j = i++) {
         miny = minf(miny, p[i].y);
         maxy = maxf(maxy, p[i].y);
+        if (p[i].y == p[j].y) continue;  // a flat edge never crosses a line
+        B->seg[ne].ax = p[j].x, B->seg[ne].ay = p[j].y;
+        B->seg[ne].s = (p[i].x - p[j].x) / (p[i].y - p[j].y);
+        B->seg[ne].y0 = minf(p[i].y, p[j].y), B->seg[ne].y1 = maxf(p[i].y, p[j].y);
+        ne++;
     }
     int y0 = (int)clampf(floor_f(miny), s_cy0, H), y1 = (int)clampf(ceil_f(maxy), 0, s_cy1);
     for (int y = y0; y < y1; y++) {
+        int na = 0;  // the edges this row crosses: only a few of them
+        for (int i = 0; i < ne; i++)
+            if (B->seg[i].y0 <= y + .875f && B->seg[i].y1 > y + .125f) B->on[na++].i = i;
         int lo = W, hi = -1, cnt[4];
         float in0 = -1e9f, in1 = 1e9f, xs[4][12];  // in0..in1: where all four lines are inside
         bool simple = true;
         for (int s = 0; s < 4; s++) {
             float sy = y + s * .25f + .125f;
             int m = 0;
-            for (int i = 0, j = s_n - 1; i < s_n; j = i++) {
-                pt_t a = p[j], b = p[i];
-                if ((a.y <= sy) == (b.y <= sy)) continue;
-                if (m < 12) xs[s][m++] = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y);
+            for (int k = 0; k < na; k++) {
+                int i = B->on[k].i;
+                if (B->seg[i].y0 > sy || B->seg[i].y1 <= sy) continue;
+                if (m < 12) xs[s][m++] = B->seg[i].ax + (sy - B->seg[i].ay) * B->seg[i].s;
             }
             for (int i = 1; i < m; i++)
                 for (int j = i; j > 0 && xs[s][j] < xs[s][j - 1]; j--) {
@@ -225,7 +245,7 @@ static void fill(uint16_t c)
             }
         uint16_t *row = s_fb + y * W;
         row_out(y, lo, f0 - 1, c);
-        for (int x = f0; x <= f1; x++) row[x] = c;
+        flat(row + f0, f1 - f0 + 1, c);
         row_out(y, f1 + 1, hi, c);
     }
 }
@@ -245,6 +265,12 @@ static void stroke(float w, uint16_t c)
         B->seg[m].ax = a.x, B->seg[m].ay = a.y;
         B->seg[m].dx = dx, B->seg[m].dy = dy, B->seg[m].il = 1 / l;
         B->seg[m].y0 = minf(a.y, b.y) - ro, B->seg[m].y1 = maxf(a.y, b.y) + ro;
+        B->seg[m].s = 0, B->seg[m].e = -1;
+        if (fabsf(dy) > .5f) {
+            float s = dx / dy;
+            B->seg[m].s = s;
+            B->seg[m].e = ro * l / fabsf(dy) + ro * fabsf(s);
+        }
         miny = minf(miny, B->seg[m].y0);
         maxy = maxf(maxy, B->seg[m].y1);
         m++;
@@ -256,11 +282,11 @@ static void stroke(float w, uint16_t c)
         int lo = W, hi = -1, k = 0;
         for (int i = 0; i < m; i++) {
             if (py < B->seg[i].y0 || py > B->seg[i].y1) continue;
-            float ax = B->seg[i].ax, dx = B->seg[i].dx, dy = B->seg[i].dy;
+            float ax = B->seg[i].ax, dx = B->seg[i].dx, e = B->seg[i].e;
             // The stretch of this row the segment can reach
             float xa = minf(ax, ax + dx) - ro, xb = maxf(ax, ax + dx) + ro;
-            if (fabsf(dy) > .5f) {
-                float s = dx / dy, xc = ax + (py - B->seg[i].ay) * s, e = ro / (fabsf(dy) * B->seg[i].il) + ro * fabsf(s);
+            if (e >= 0) {
+                float xc = ax + (py - B->seg[i].ay) * B->seg[i].s;
                 xa = maxf(xa, xc - e);
                 xb = minf(xb, xc + e);
             }
@@ -283,6 +309,7 @@ static void stroke(float w, uint16_t c)
             float qx = x + .5f - ax, al = qx * ux + qy * uy, cr = qx * uy - qy * ux;
             for (; x <= x1; x++, qx += 1, al += ux, cr += uy) {
                 float d;
+                if (cov[x] >= 1) continue;  // thick lines: the segment before already covers it
                 if (al > 0 && al < len) {
                     d = cr < 0 ? -cr : cr;
                     if (d >= ro) continue;
@@ -807,7 +834,7 @@ void tinta_render(uint16_t *fb, uint32_t t_ms, uint32_t dt_ms)
     float lid = t > s_blink && P[CROSS] < .3f ? 1 : P[LID];
 
     // Ground: a flat smear, loose scribbles, and a line that grows with the seconds
-    for (int i = 0; i < W * H; i++) fb[i] = C_YEL;
+    flat(fb, W * H, C_YEL);
     s_ox = s_oy = 0;
     const pt_t smear[] = {{92, FLOOR + 2}, {150, FLOOR - 9}, {270, FLOOR - 7}, {326, FLOOR + 6}, {300, FLOOR + 19}, {190, FLOOR + 24}, {112, FLOOR + 17}};
     blob(smear, 7, C_SMEAR, 900, 1);
