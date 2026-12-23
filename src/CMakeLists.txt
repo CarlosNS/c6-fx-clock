@@ -7,7 +7,7 @@
 # The watch system: Marea Solsticial toolkit, gestures, shell and apps
 list(APPEND srcs "ui.c" "ui_fonts.c" "ui_icons.c" "input.c" "sys.c" "steps.c" "alarm.c" "audio.c" "phone.c"
                  "app_faces.c" "app_settings.c" "app_stopwatch.c" "app_torch.c" "app_alarms.c" "app_steps.c"
-                 "app_music.c" "app_files.c" "usbdisk.c" "batlog.c" "bleota.c" "intro.c" "voice.c" "find.c" "app_plug.c" "bye.c" "art.c" "trans.c" "app_setup.c" "store.c")
+                 "app_music.c" "app_files.c" "usbdisk.c" "batlog.c" "bleota.c" "intro.c" "voice.c" "find.c" "app_plug.c" "bye.c" "art.c" "trans.c" "app_setup.c" "store.c" "crash.c")
 list(APPEND srcs "board.c" "lcd_co5300.c" "i2c_bus.c" "pmu_axp2101.c" "rtc_pcf85063.c" "touch_ft3168.c" "imu_qmi8658.c")
 
 # web.pack: the face picker's thumbnails (src/thumbs/), packed by tools/web_pack.py before each build.
@@ -19,3 +19,5 @@ idf_component_register(
 
 # USB disk mode: notice when the computer ejects the drive (usbdisk.c wraps esp_tinyusb's handler)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=tud_msc_start_stop_cb")
+# The last crash, kept across the restart (crash.c wraps the panic handler)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")

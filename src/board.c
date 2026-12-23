@@ -1,4 +1,5 @@
 #include "board.h"
+#include "crash.h"
 #include "driver/gpio.h"
 #include "esp_chip_info.h"
 #include "esp_flash.h"
@@ -20,6 +21,7 @@ RTC_NOINIT_ATTR volatile uint32_t g_stage_main, g_stage_lcd;
 // AXP2101's power-on defaults already feed the screen and every chip, so it is only read for now.
 void board_init(void)
 {
+    crash_init();  // the crash it restarted from, if it was one: which task, why, the backtrace
     esp_reset_reason_t why = esp_reset_reason();
     if (why == ESP_RST_TASK_WDT || why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_WDT)
         ESP_LOGW(TAG, "restarted after a hang or crash (reason %d): main loop at step %lu, display sender at step %lu",

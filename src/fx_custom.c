@@ -762,7 +762,12 @@ static void flush(void)
 static bool pick(int want, uint32_t now)
 {
     loader_init();
-    if (!s_task) return strlcpy(s_err, TR("sin memoria", "out of memory"), sizeof(s_err)), false;
+    // custom_enter's buffers: drawing without one would write through a null pointer, so try again
+    // each frame until PSRAM has room (a big animation may be loading) and say so meanwhile
+    if (!s_bg) s_bg = heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
+    if (!s_frame) s_frame = heap_caps_malloc(AW * AH * 2, MALLOC_CAP_SPIRAM);
+    if (!s_mask) s_mask = heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM);
+    if (!s_task || !s_bg || !s_frame || !s_mask) return strlcpy(s_err, TR("sin memoria", "out of memory"), sizeof(s_err)), false;
     xSemaphoreTake(s_lock, portMAX_DELAY);
     flush();
     entry_t *e = find(want);
@@ -774,6 +779,7 @@ static bool pick(int want, uint32_t now)
         s_slot = e->slot;
         s_anim = e->anim, s_anim_len = e->anim_len;
         s_nframes = e->anim ? (s_anim[4] | s_anim[5] << 8) : 0;
+        if (8 + (size_t)s_nframes * 12 > s_anim_len) s_nframes = 0;  // a frame table past the end: a broken file
         s_cur_frame = -1;
         s_anim_t0 = now;
         s_text_key[0] = 0;

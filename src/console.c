@@ -1,4 +1,5 @@
 #include "console.h"
+#include "crash.h"
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -353,6 +354,17 @@ static void run_line(char *line)
                                         "wdt", "deep-sleep", "brownout", "sdio", "usb", "jtag", "efuse", "pwr-glitch", "cpu-lockup"};
         int r = esp_reset_reason();
         printf("why: %s (%d)\n", r >= 0 && r < (int)(sizeof(R) / sizeof(R[0])) ? R[r] : "?", r);
+        static char buf[300];
+        crash_describe(buf, sizeof(buf));
+        printf("%s\n", buf);  // the last crash (crash.c): its addresses go through addr2line with that build's ELF
+        return;
+    }
+    if (strcmp(line, "crashtest") == 0) {  // crash on purpose, to check what crash.c keeps
+        volatile int *p = NULL;
+        *p = 1;
+    }
+    if (strcmp(line, "stacks") == 0) {  // how close each task came to the end of its stack
+        crash_stacks();
         return;
     }
     if (strncmp(line, "voicetest ", 10) == 0) {  // as if BOOT were held this many ms (voice commands)

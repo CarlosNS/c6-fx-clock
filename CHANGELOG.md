@@ -2,6 +2,11 @@
 
 ## Sin publicar: Marea (3.0.0)
 
+### Próxima versión
+
+- **El reloj recuerda su último fallo.** Si se reinicia por un error, guarda qué tarea falló, por qué y dónde (las direcciones del backtrace), y lo conserva hasta que se le corta la corriente: lo dice al arrancar y con la orden de consola `why`. La consola gana también `stacks` (la pila que le sobra a cada tarea) y `crashtest` (un fallo a propósito, para probarlo).
+- **Arreglado:** Mis esferas podía reiniciar el reloj si, al entrar por primera vez tras arrancar, faltaba memoria para sus búferes (escribía en un puntero nulo). Ahora lo reintenta y mientras tanto dice «sin memoria». También descarta una animación con la tabla de fotogramas cortada.
+
 ### 3.0.0-beta.15 y app 0.9.3 (03/12/2026)
 
 - **App 0.9.3:** el espacio libre de Mis esferas en el reloj (barra, tamaño de cada esfera y aviso si no cabe), la red para actualizar por WiFi en *Ajustes → Móvil y conexión*, las opciones del Caleidoscopio y sin la orden de voz del WiFi.
