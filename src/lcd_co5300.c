@@ -50,6 +50,7 @@ enum { KIND_CANVAS, KIND_CANVAS_LAND, KIND_WIDE, KIND_NATIVE };
 static uint16_t *s_buf[2], *s_wide[2], *s_native[2], *s_strip[2];
 static int s_widx;
 static int s_idx, s_nidx;
+static uint32_t s_nflushes;
 static bool s_land;                  // the canvas is in landscape
 static uint16_t *s_last;
 static int s_last_kind;
@@ -409,6 +410,7 @@ const uint16_t *lcd_last_frame(int *w, int *h)
 void lcd_flush_native(void)
 {
     xSemaphoreTake(s_idle, portMAX_DELAY);
+    s_nflushes++;
     s_sending = s_last = s_native[s_nidx];
     s_send_kind = s_last_kind = KIND_NATIVE;
     xTaskNotify(s_sender, BIT_FRAME, eSetBits);
@@ -419,6 +421,8 @@ void lcd_flush_native(void)
         xSemaphoreGive(s_idle);
     }
 }
+
+uint32_t lcd_native_flushes(void) { return s_nflushes; }
 
 void lcd_flush(void)
 {

@@ -6,8 +6,9 @@
 //
 // The scene is ray traced on the computer (tools/coloso_art.py) and stored as four maps, coloso.z: the
 // brightness without and with sand, and the sand levels at which each pixel starts to show it. From them the
-// still picture (s_base) is made once a minute, a few rows per frame; a frame copies it and draws only what
-// moves on top.
+// brightness of the still picture (s_light) is made once a minute, a few rows per frame. Copying a whole
+// picture takes most of a frame (PSRAM), so each of the two framebuffers remembers what was drawn on it
+// (screen_t) and only that, and what changed since, is painted again.
 #include <math.h>
 #include <string.h>
 #include "app.h"
@@ -18,6 +19,7 @@
 #include "fx.h"
 #include "fx_coloso_art.h"
 #include "gfx.h"
+#include "lcd.h"
 #include "miniz.h"
 
 #define W FW
@@ -41,6 +43,7 @@
 #define NGRAIN 230
 #define NMOTE 46
 #define NPUFF 260
+#define NDOT (NGRAIN * 8 + 86 + NPUFF * 2 + NMOTE)  // the most dots a frame can draw
 
 extern const uint8_t coloso_z_start[] asm("_binary_coloso_z_start");
 extern const uint8_t coloso_z_end[] asm("_binary_coloso_z_end");
@@ -63,7 +66,24 @@ typedef struct {
 } grain_t;
 
 static uint8_t *s_maps;    // PSRAM: empty, sand, first, full (W x H each), then the noise
-static uint16_t *s_base;   // PSRAM: the still picture
+static uint8_t *s_light;   // PSRAM: brightness of the still picture
+
+// What each framebuffer holds, to paint only what differs
+typedef struct {
+    const uint16_t *fb;
+    uint8_t stale[H];      // rows to paint whole
+    uint8_t sweep[DIAG];   // the shadow it was painted with
+    bool shaded;           // ...if there was any
+    int digits;            // the time it shows
+    int x0, y0, x1, y1;    // box around the man
+    int n;
+    uint32_t dot[NDOT];    // y << 16 | x of the dots
+} screen_t;
+EXT_RAM_BSS_ATTR static screen_t s_scr[2];
+static screen_t *s_cur;    // the one being drawn
+static bool s_shade;       // the shadow is crossing: K->sweep is not all 255
+static bool s_retime;      // something was painted where the time goes
+static uint32_t s_flushes;
 EXT_RAM_BSS_ATTR static grain_t s_grain[NGRAIN];
 EXT_RAM_BSS_ATTR static pt_t s_mote[NMOTE];
 EXT_RAM_BSS_ATTR static uint8_t s_deep[256], s_top[65];  // how sand brightens near its surface; the top of the heap
@@ -136,8 +156,8 @@ static void build_palette(void)
 // ---------- the still picture ----------
 static bool load_maps(void)
 {
-    if (!s_base) s_base = heap_caps_malloc(NPX * 2, MALLOC_CAP_SPIRAM);
-    if (s_maps || !s_base) return s_maps && s_base;
+    if (!s_light) s_light = heap_caps_calloc(1, NPX, MALLOC_CAP_SPIRAM);
+    if (s_maps || !s_light) return s_maps && s_light;
     uint8_t *m = heap_caps_malloc(CO_RAW, MALLOC_CAP_SPIRAM);
     tinfl_decompressor *d = heap_caps_malloc(sizeof(tinfl_decompressor), MALLOC_CAP_SPIRAM);  // 11 KB: too much for the stack
     bool ok = false;
@@ -177,38 +197,79 @@ static void row_light(int y, int x0, int x1)
 
 static inline uint16_t grain(int v, int x, const uint8_t *noise) { return v * 287 >> 8 > noise[x & 63] ? s_tone[v] : 0; }
 
+// Both framebuffers have to be painted whole
+static void all_stale(void)
+{
+    for (int i = 0; i < 2; i++) memset(s_scr[i].stale, 1, H);
+}
+
 static void make_rows(int n)
 {
     for (; n > 0 && s_row < H; n--, s_row++) {
-        const uint8_t *noise = K->noise[s_row & 63], *v = K->row;
-        uint16_t *out = s_base + s_row * W;
+        uint8_t *l = s_light + s_row * W;
         row_light(s_row, 0, W);
-        for (int x = 0; x < W; x++) out[x] = grain(v[x], x, noise);
+        if (!memcmp(l, K->row, W)) continue;
+        memcpy(l, K->row, W);
+        s_scr[0].stale[s_row] = s_scr[1].stale[s_row] = 1;
     }
 }
 
-// The picture while the shadow of the turning glass crosses it (f: seconds since the hour changed)
-static void draw_turning(uint16_t *fb, float f)
+// The still picture on pixels x0..x1-1 of row y
+static void paint(uint16_t *fb, int y, int x0, int x1)
+{
+    const uint8_t *l = s_light + y * W, *noise = K->noise[y & 63], *u = K->sweep + (y * 141 >> 8);
+    uint16_t *out = fb + y * W;
+    if (!s_shade) {
+        for (int x = x0; x < x1; x++) out[x] = grain(l[x], x, noise);
+        return;
+    }
+    for (int x = x0; x < x1; x++) out[x] = grain(u[x] == 255 ? l[x] : l[x] * u[x] >> 8, x, noise);
+}
+
+// Light left along the diagonal while the shadow of the turning glass crosses (f: seconds since the hour changed)
+static void make_sweep(float f)
 {
     float a = (f < 4.5f ? f / 3.6f : 1) * 1.25f - .02f, b = (f < 4.5f ? 0 : (f - 5) / 3.6f) * 1.25f - .02f;
     for (int i = 0; i < DIAG; i++) {
         float k = (float)i / DIAG;
         K->sweep[i] = 255 * clampf(1 - smooth(k - .02f, k + .22f, a) + smooth(k - .02f, k + .22f, b), 0, 1);
     }
+}
+
+// Brings the framebuffer back to the still picture
+static void restore(uint16_t *fb)
+{
+    screen_t *s = s_cur;
+    int from[6], to[6], n = 0;  // stretches of the diagonal where the light is not what this buffer shows
+    if (s_shade || s->shaded) {
+        for (int i = 0; i < DIAG; i++) {
+            if (K->sweep[i] == s->sweep[i]) continue;
+            if (n && (i - to[n - 1] < 8 || n == 6)) to[n - 1] = i + 1;
+            else from[n] = i, to[n++] = i + 1;
+        }
+        memcpy(s->sweep, K->sweep, DIAG);
+        s->shaded = s_shade;
+    }
+    s_retime = n > 0;
     for (int y = 0; y < H; y++) {
-        const uint8_t *u = K->sweep + (y * 141 >> 8), *noise = K->noise[y & 63];
-        uint16_t *out = fb + y * W;
-        for (int x = 0, e; x < W; x = e) {
-            int v = u[x];
-            for (e = x + 1; e < W && (v == 0 || v == 255 ? u[e] == v : u[e] != 0 && u[e] != 255); e++) {}
-            if (v == 0) memset(out + x, 0, (e - x) * 2);
-            else if (v == 255) memcpy(out + x, s_base + y * W + x, (e - x) * 2);
-            else {
-                row_light(y, x, e);
-                for (int i = x; i < e; i++) out[i] = grain(K->row[i] * u[i] >> 8, i, noise);
-            }
+        if (s->stale[y]) {
+            s->stale[y] = 0;
+            paint(fb, y, 0, W);
+            if (y >= MY && y < MY + MH) s_retime = true;
+            continue;
+        }
+        int off = y * 141 >> 8;
+        for (int i = 0; i < n; i++) {
+            int x0 = from[i] - off, x1 = to[i] - off;
+            paint(fb, y, x0 < 0 ? 0 : x0, x1 > W ? W : x1);
         }
     }
+    for (int i = 0; i < s->n; i++) {
+        int x = s->dot[i] & 0xffff;
+        paint(fb, s->dot[i] >> 16, x, x + 1);
+    }
+    s->n = 0;
+    for (int y = s->y0; y < s->y1; y++) paint(fb, y, s->x0, s->x1);
 }
 
 // ---------- the time ----------
@@ -242,8 +303,11 @@ static void draw_time(uint16_t *fb)
         memset(K->digits, 0, sizeof(K->digits));
         for (int i = 0; i < 4; i++) digit(d[i], DX - MX + (i & 1) * 14.2f * DS, DY - MY + (i >> 1) * DROW);
     }
+    if (s_cur->digits == s_digits && !s_retime) return;  // nothing else is drawn over it
+    s_cur->digits = s_digits;
     for (int y = 0; y < MH; y++) {
         uint16_t *out = fb + (y + MY) * W + MX;
+        paint(fb, y + MY, MX, MX + MW);
         const uint8_t *m = K->digits[y];
         for (int x = 0; x < MW; x++)
             if (m[x]) out[x] = m[x] >= 16 ? s_ink : gfx_blend(out[x], s_ink, m[x]);
@@ -255,11 +319,19 @@ static uint16_t *s_fb;
 static float s_mx, s_my;  // where his feet are
 static pt_t s_pt[28];
 static int s_n;
+static pt_t s_b0, s_b1;   // box around all his points
+
+// Not libm's: those are function calls on this chip
+static inline float minf(float a, float b) { return a < b ? a : b; }
+static inline float maxf(float a, float b) { return a > b ? a : b; }
 
 static void put(float x, float y)
 {
-    if (s_n < 28)
-        s_pt[s_n++] = (pt_t){s_mx + (x * CO_ROLLC + y * CO_ROLLS) * CO_MANS, s_my + (x * CO_ROLLS - y * CO_ROLLC) * CO_MANS};
+    if (s_n >= 28) return;
+    pt_t p = {s_mx + (x * CO_ROLLC + y * CO_ROLLS) * CO_MANS, s_my + (x * CO_ROLLS - y * CO_ROLLC) * CO_MANS};
+    s_b0 = (pt_t){minf(s_b0.x, p.x), minf(s_b0.y, p.y)};
+    s_b1 = (pt_t){maxf(s_b1.x, p.x), maxf(s_b1.y, p.y)};
+    s_pt[s_n++] = p;
 }
 static void quad(float ax, float ay, float cx, float cy, float bx, float by)  // from a (already in) to b
 {
@@ -273,17 +345,31 @@ static void quad(float ax, float ay, float cx, float cy, float bx, float by)  //
 static void fill(uint16_t c, int alpha)
 {
     float *cov = K->cov, miny = H, maxy = 0;
-    for (int i = 0; i < s_n; i++) miny = fminf(miny, s_pt[i].y), maxy = fmaxf(maxy, s_pt[i].y);
+    struct {
+        float x, y, k, y0, y1;  // k: slope, dx / dy
+    } e[28];
+    int ne = 0;
+    for (int i = 0, j = s_n - 1; i < s_n; j = i++) {
+        pt_t a = s_pt[j], b = s_pt[i];
+        miny = minf(miny, b.y), maxy = maxf(maxy, b.y);
+        if (a.y == b.y) continue;  // a flat edge never crosses a line
+        e[ne].x = a.x, e[ne].y = a.y, e[ne].k = (b.x - a.x) / (b.y - a.y);
+        e[ne].y0 = minf(a.y, b.y), e[ne].y1 = maxf(a.y, b.y);
+        ne++;
+    }
     int y1 = maxy + 1;
     for (int y = miny < 0 ? 0 : (int)miny; y < y1 && y < H; y++) {
-        int lo = W, hi = -1;
+        int lo = W, hi = -1, na = 0;
+        uint8_t on[28];  // the edges this row crosses
+        for (int i = 0; i < ne; i++)
+            if (e[i].y0 <= y + .875f && e[i].y1 > y + .125f) on[na++] = i;
         for (int s = 0; s < 4; s++) {
             float sy = y + s * .25f + .125f, xs[8];
             int m = 0;
-            for (int i = 0, j = s_n - 1; i < s_n; j = i++) {
-                pt_t a = s_pt[j], b = s_pt[i];
-                if ((a.y <= sy) == (b.y <= sy) || m >= 8) continue;
-                float x = clampf(a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y), 0, W - 1);
+            for (int q = 0; q < na; q++) {
+                int i = on[q];
+                if (e[i].y0 > sy || e[i].y1 <= sy || m >= 8) continue;
+                float x = clampf(e[i].x + (sy - e[i].y) * e[i].k, 0, W - 1);
                 int k = m++;
                 for (; k > 0 && xs[k - 1] > x; k--) xs[k] = xs[k - 1];
                 xs[k] = x;
@@ -293,7 +379,7 @@ static void fill(uint16_t c, int alpha)
                 if (hi < lo) lo = a, hi = a, cov[a] = 0;
                 while (lo > a) cov[--lo] = 0;
                 while (hi < b) cov[++hi] = 0;
-                for (int x = a; x <= b; x++) cov[x] += .25f * (fminf(xs[i + 1], x + 1) - fmaxf(xs[i], x));
+                for (int x = a; x <= b; x++) cov[x] += .25f * (minf(xs[i + 1], x + 1) - maxf(xs[i], x));
             }
         }
         uint16_t *row = s_fb + y * W;
@@ -338,11 +424,15 @@ static void draw_man(float t, float wind, float visor, float light)
 {
     float w = .05f * fsin(t * 1.7f) + wind * (.34f + .10f * fsin(t * 9)), br = .008f * fsin(t * 1.5f);
     s_n = 0;
+    s_b0 = (pt_t){W, H}, s_b1 = (pt_t){0, 0};
     s_mx = CO_MANX + (.028f * CO_ROLLC + .012f * CO_ROLLS) * CO_MANS;
     s_my = CO_MANY + (.028f * CO_ROLLS - .012f * CO_ROLLC) * CO_MANS;
     figure(w, wind, br, visor, s_rim, 15.2f * light + .5f);  // the light on his edge
     s_mx = CO_MANX, s_my = CO_MANY;
     figure(w, wind, br, visor, 0, 16);
+    // (the arm is a line 1.8 pixels to each side of its points, plus the soft edge)
+    s_cur->x0 = maxf(s_b0.x - 4, 0), s_cur->y0 = maxf(s_b0.y - 4, 0);
+    s_cur->x1 = minf(s_b1.x + 5, W), s_cur->y1 = minf(s_b1.y + 5, H);
 }
 
 // ---------- what moves ----------
@@ -351,6 +441,8 @@ static inline void dot(float x, float y, float v)
     int i = x, j = y;
     if (x < 0 || y < 0 || i >= W || j >= H) return;
     s_fb[j * W + i] = s_pal[(int)(clampf(v, 0, 1) * 255)];
+    if (s_cur->n < NDOT) s_cur->dot[s_cur->n++] = j << 16 | i;
+    else s_cur->stale[j] = 1;
 }
 static pt_t axis(float h, float *scale)  // the point h metres up the middle of the glass
 {
@@ -424,6 +516,9 @@ void coloso_enter(void)
     for (int i = 0; i < NGRAIN; i++) s_grain[i] = (grain_t){hsh(i, 1), hsh(i, 2) - .5f, hsh(i, 3)};
     for (int i = 0; i < NMOTE; i++) s_mote[i] = (pt_t){hsh(i, 4) * W, 150 + hsh(i, 6) * 330};
     build_palette();
+    memset(K->sweep, 255, DIAG);
+    s_shade = false;
+    all_stale();
     s_min = minute_now();
     s_row = 0;
     make_rows(H);
@@ -434,11 +529,22 @@ void coloso_render(uint16_t *fb, uint32_t t, uint32_t dt)
     (void)t;
     int dx, dy;
     app_take_drag(&dx, &dy);
-    if (!s_maps || !s_base) {  // no memory left when the face was shown
+    if (!s_maps || !s_light) {  // no memory left when the face was shown
         gfx_fill(fb, 0);
         return;
     }
     s_fb = fb;
+    uint32_t flushes = lcd_native_flushes();
+    if (flushes != s_flushes + 1) all_stale();  // another screen has used the framebuffers since
+    s_flushes = flushes;
+    if (s_cur) memset(s_cur->stale, 1, fx_covered < H ? fx_covered : H);  // drawn over since, by the main loop
+    s_cur = s_scr[0].fb == fb ? &s_scr[0] : s_scr[1].fb == fb ? &s_scr[1] : !s_scr[0].fb ? &s_scr[0] : &s_scr[1];
+    if (s_cur->fb != fb) {
+        memset(s_cur, 0, sizeof(*s_cur));
+        s_cur->fb = fb;
+        memset(s_cur->sweep, 255, DIAG);
+        memset(s_cur->stale, 1, H);
+    }
     float d = (dt > 100 ? 100 : dt) / 750.0f;  // the default speed, 75 %, is the prototype's pace
     s_t += d;
 
@@ -455,8 +561,7 @@ void coloso_render(uint16_t *fb, uint32_t t, uint32_t dt)
     bool turning = f < TURN;
     if (g_app.co_col != s_col || (s_col > 7 && g_app.co_hue != s_hue)) {
         build_palette();
-        s_row = 0;
-        make_rows(H);
+        all_stale();
     }
     if (minute_now() != s_min && !(turning && f < TURN_AT)) {
         s_min = minute_now();
@@ -466,11 +571,13 @@ void coloso_render(uint16_t *fb, uint32_t t, uint32_t dt)
 
     float light = 1;
     if (turning) {
-        draw_turning(fb, f);
+        make_sweep(f);
         light = clampf(1 - smooth(.2f, .7f, f < 4.5f ? f / 3.6f : 1) + (f < 4.5f ? 0 : smooth(.3f, .8f, (f - 5) / 3.6f)), .16f, 1);
-    } else {
-        memcpy(fb, s_base, NPX * 2);
+    } else if (s_shade) {
+        memset(K->sweep, 255, DIAG);
     }
+    s_shade = turning;
+    restore(fb);
     float su = s_t - s_surge, burst = su < 5 ? expf(-su * .9f) * smooth(0, .25f, su) : 0;
     draw_sand(d, burst, light, !turning || f < 3.2f || f > 6);
     draw_dust(s_t, d, su, light);

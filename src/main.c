@@ -1055,6 +1055,8 @@ void app_main(void)
         if (ota >= 0) draw_ota(fb, ota);
         int code = g_app.pairing_code;
         if (code >= 0) draw_pairing(fb, code, now);
+        bool notice = (s_toast[0] && now - s_toast_t <= TOAST_MS) || (int32_t)(s_hint_until - now) > 0 || ota >= 0 || code >= 0;
+        fx_covered = notice ? g_lcd_h : g_app.overlay ? 16 : 0;  // the overlay is a line of text at y 4
         STAGE_MAIN(12);
         if (res == FX_NATIVE) lcd_flush_native();
         else if (res == FX_WIDE) lcd_flush_wide();

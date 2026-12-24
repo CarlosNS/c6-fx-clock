@@ -173,6 +173,9 @@ void tinta_render(uint16_t *fb, uint32_t t, uint32_t dt);
 extern uint8_t fx_scratch[FX_SCRATCH_SIZE];
 // Returns true if the caller already owns the scratch (tables still valid); claims it otherwise
 bool fx_scratch_claim(int owner_id);
+// How many rows, from the top, had something drawn over the face in its last frame (the debug overlay, or a
+// notice: all of them): a face that repaints only what changes has to paint them whole on that framebuffer
+extern int fx_covered;
 
 // Shared helper: deterministic integer hash
 static inline uint32_t fx_hash(uint32_t x, uint32_t y)

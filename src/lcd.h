@@ -42,6 +42,7 @@ void lcd_flush_wide(void);
 uint16_t *lcd_native_fb(void);
 // Sends the native frame as is and switches to the other native buffer
 void lcd_flush_native(void);
+uint32_t lcd_native_flushes(void);  // how many native frames have been sent: tells a face whether another screen drew since
 void lcd_set_brightness(int percent);
 // Puts the panel to sleep while the screen is off (saves power on the AMOLED) and wakes it before the
 // next frame

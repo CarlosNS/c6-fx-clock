@@ -117,6 +117,8 @@ const char *const fx_group_names[FX_G_COUNT] = {"Efectos", "Videojuegos", "Arte"
 uint8_t fx_scratch[FX_SCRATCH_SIZE];
 static int s_scratch_owner = -1;
 
+int fx_covered;
+
 bool fx_scratch_claim(int owner_id)
 {
     if (s_scratch_owner == owner_id) return true;
