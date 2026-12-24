@@ -130,8 +130,8 @@ void blackhole_render(uint16_t *fb, uint32_t t, uint32_t dt);
 // Original
 void synth_enter(void);
 void synth_render(uint16_t *fb, uint32_t t, uint32_t dt);
-void sand_enter(void);
-void sand_render(uint16_t *fb, uint32_t t, uint32_t dt);
+void coloso_enter(void);
+void coloso_render(uint16_t *fb, uint32_t t, uint32_t dt);
 void gears_enter(void);
 void gears_render(uint16_t *fb, uint32_t t, uint32_t dt);
 void rain_enter(void);

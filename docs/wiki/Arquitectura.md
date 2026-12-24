@@ -125,6 +125,8 @@ Solo por la consola serie, para pruebas: `status` (el estado en JSON), `alarms` 
 | `gcan` | 3–25 | Esfera Globos: cantidad, en décimas (10 = normal) |
 | `gcie` | 0–1 | Esfera Globos: cielo según la hora o siempre de día |
 | `gson` | 0/1 | Esfera Globos: sonido al explotar un globo |
+| `acol` | 0–8 | Esfera Coloso: color de la arena (Oro, Luna, Cobalto, Hielo, Jade, Rubí, Rosa, Violeta, tono propio) |
+| `ahue` | 0–359 | Esfera Coloso: tono propio (solo con `acol` 8) |
 | `ovl` | 0/1 | Información de depuración en pantalla |
 
 Añadir un ajuste es **una línea** en la tabla de `settings.c`: se guarda en NVS, se controla por orden y aparece en el JSON de estado sin tocar nada más.

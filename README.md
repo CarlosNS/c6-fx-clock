@@ -71,7 +71,7 @@ Todas ocupan la pantalla entera, respetan sus esquinas redondeadas y van a 30 fp
 |---|--------|-------------|
 | 12 | Sakura | cerezo en flor junto a un estanque: pétalos que caen revoloteando y ondas donde tocan el agua |
 | 13 | Synthwave | sol a franjas, rejilla de neón, palmeras, números cromados |
-| 14 | Coloso | reloj de arena del tamaño de una torre visto desde abajo; la arena tarda una hora en caer |
+| 14 | Coloso | un hombre, de espaldas, mira un reloj de arena tan grande que no cabe en la pantalla, todo en granos de luz sobre negro. La arena tarda una hora en caer; cada minuto levanta polvo que le mueve el abrigo y, a la hora en punto, una sombra lo cubre todo y vuelve a empezar. El dedo aparta la arena, pero no la detiene. El color se elige en la app |
 | 15 | Engranajes | dentro de una torre del reloj gótica: engranajes que avanzan a tirones, péndulo, cadenas y luz de luna |
 | 17 | Lluvia | gotas-lente en el cristal sobre una ciudad desenfocada, hora en neón que parpadea |
 | 18 | Agujero negro | disco de acreción con efecto Doppler, lente gravitatoria y anillo de fotones; las estrellas se curvan alrededor |

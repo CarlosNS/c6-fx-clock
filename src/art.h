@@ -1,5 +1,5 @@
 // Pixel-art canvas for faces (art.c): 137 x 168 "art pixels", each shown as 2 x 2 pixels of the wide
-// canvas (so 3 x 3 on the panel). Faces drawn in chunky pixel art (Coloso, Engranajes, Disfruta, El
+// canvas (so 3 x 3 on the panel). Faces drawn in chunky pixel art (Engranajes, Disfruta, El
 // escultor) paint here and then art_blit() puts it on the wide framebuffer; the time goes on top at
 // full resolution.
 #pragma once

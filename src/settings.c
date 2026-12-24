@@ -80,6 +80,8 @@ static const setting_t SETTINGS[] = {
     {"kmin", &g_app.kl_min, 0, 1, true, NULL},
     {"khor", &g_app.kl_time, 0, 2, true, NULL},
     {"kest", &g_app.kl_tstyle, 0, 2, true, NULL},
+    {"acol", &g_app.co_col, 0, 8, true, NULL},      // "Coloso" face (fx_coloso.c): colour of the sand
+    {"ahue", &g_app.co_hue, 0, 359, true, NULL},
     {"raise", &g_app.raise_wake, 0, 1, true, NULL},  // raise the wrist to turn the screen on
     {"tap", &g_app.tap_wake, 0, 2, true, NULL},      // touch the dark screen: 0 nothing, 1 one tap, 2 double tap
     {"voice", &g_app.voice, 0, 1, true, NULL},

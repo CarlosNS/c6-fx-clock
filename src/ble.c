@@ -206,12 +206,13 @@ bool ble_send_json(const char *json)
 
 static void send_status(void)
 {
-    char *buf = malloc(1100);
+    const size_t cap = 1400;  // about 1000 used, more with long names
+    char *buf = malloc(cap);
     if (!buf) return;
     // '{"t":"status"' is 13 chars; app_status_json writes "{...}" right after it and its opening
     // brace becomes the separating comma
     memcpy(buf, "{\"t\":\"status\"", 13);
-    size_t n = app_status_json(buf + 13, 1100 - 13);
+    size_t n = app_status_json(buf + 13, cap - 13);
     buf[13] = ',';
     send_msg(buf, 13 + n);
     free(buf);

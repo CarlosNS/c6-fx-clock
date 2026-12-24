@@ -99,6 +99,7 @@ app_state_t g_app = {
     .kl_spin = 1,
     .kl_grav = 1,
     .kl_min = 1,
+    .co_hue = 120,       // "Coloso": only used by its "own" colour (the default is gold)
     .cr_turb = 10,
     .cr_bri = 90,
     .lz_bri = 90,

@@ -39,6 +39,8 @@ typedef struct {
         kl_time, kl_tstyle;
     volatile int raise_wake;   // raising the wrist turns the screen on
     volatile int setup;        // the first-run guide was seen (or skipped)
+    // "Coloso" face: sand colour (0 gold, 1 moon, 2 cobalt, 3 ice, 4 jade, 5 ruby, 6 pink, 7 violet, 8 co_hue)
+    volatile int co_col, co_hue;
     volatile int tips;         // how many times the edge hints were shown on the face (they stop at 8)
     volatile int cust;         // the custom face "Mis esferas" shows (its folder /esferas/<n>), 0 = none
     volatile int voice;        // holding BOOT records a voice command for the phone app (voice.c)

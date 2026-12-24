@@ -53,6 +53,7 @@ main{max-width:560px;margin:0 auto;position:relative}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:8px;margin:12px 0 6px;background:var(--off);outline:none}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;background:var(--crema);border:0;border-radius:0;box-shadow:2px 2px 0 var(--sombra)}
 input[type=range]::-moz-range-thumb{width:14px;height:24px;background:var(--crema);border:0;border-radius:0}
+input.tono{background:linear-gradient(90deg,#e2808f,#dd9050,#b3a63f,#66b96f,#2fbdb1,#4fb2e6,#9a9cf0,#cf87cd,#e2808f)!important}
 input.hue{background:linear-gradient(90deg,hsl(0 62% 30%),hsl(60 62% 30%),hsl(120 62% 30%),hsl(180 62% 30%),hsl(240 62% 30%),hsl(300 62% 30%),hsl(360 62% 30%))!important}
 select,input[type=text],input[type=password]{background:var(--noche);color:var(--crema);border:3px solid var(--linea);border-radius:0;min-height:46px;padding:0 10px;font:inherit}
 input[type=text],input[type=password]{width:100%;min-width:0}
@@ -602,6 +603,21 @@ body.nowatch #hfcard,body.nowatch .tiles,body.nowatch #findcard{display:none}
       <div class="row"><div class="t"><b data-en="Wrist gravity">Gravedad de la muñeca</b><small data-en="Tip the watch and the pieces fall that way">Inclina el reloj y las piezas caen hacia ese lado</small></div><input type="checkbox" class="sw" id="kgra" aria-label="Gravedad de la muñeca"></div>
       <div class="row"><div class="t"><b data-en="A mandala per minute">Un mandala por minuto</b><small data-en="Each minute has its own pattern; off: the pieces drift freely">Cada minuto tiene su propio dibujo; si no, las piezas van a la deriva</small></div><input type="checkbox" class="sw" id="kmin" aria-label="Un mandala por minuto"></div>
     </div>
+    <div class="hide stack" id="ownco" data-opts="co">
+      <span class="tt" data-en="Colour of the sand">Color de la arena</span>
+      <div class="dsw" id="acolb" role="group" aria-label="Color de la arena">
+        <button data-v="0" aria-label="Oro" style="background:linear-gradient(90deg,#462208,#965216,#de9234,#ffeec4)"></button>
+        <button data-v="1" aria-label="Luna" style="background:linear-gradient(90deg,#1e242c,#5a6470,#9aa8b8,#eaf2fc)"></button>
+        <button data-v="2" aria-label="Cobalto" style="background:linear-gradient(90deg,#0a2458,#2458c0,#6aa2ff,#e4efff)"></button>
+        <button data-v="3" aria-label="Hielo" style="background:linear-gradient(90deg,#04303a,#0e7484,#22b8d0,#d4f8ff)"></button>
+        <button data-v="4" aria-label="Jade" style="background:linear-gradient(90deg,#063420,#0c7a4c,#0ec486,#d8fbe6)"></button>
+        <button data-v="5" aria-label="Rubí" style="background:linear-gradient(90deg,#4a0c10,#a8282e,#ff7072,#ffe8e6)"></button>
+        <button data-v="6" aria-label="Rosa" style="background:linear-gradient(90deg,#42102c,#964068,#ea78b2,#ffe6f2)"></button>
+        <button data-v="7" aria-label="Violeta" style="background:linear-gradient(90deg,#281050,#6438b8,#b488ff,#f2eaff)"></button>
+      </div>
+      <div class="inline" style="justify-content:space-between"><span class="tt" data-en="Another hue">Otro tono</span><span class="j" style="font-size:24px" id="ahuev"></span></div>
+      <input type="range" id="ahue" min="0" max="359" step="5" aria-label="Otro tono" class="tono">
+    </div>
     <div class="hide stack" id="ownwx" data-opts="wx">
       <div id="wxst">--</div>
       <div class="row hide" id="wxfollowrow"><div class="t"><b data-en="Follow the phone">Seguir al móvil</b><small data-en="The weather is the one where your phone is (approximate location, checked every half hour)">El tiempo es el de donde esté el móvil (ubicación aproximada, se mira cada media hora)</small></div><input type="checkbox" class="sw" id="wxfollow" aria-label="Seguir al móvil"></div>
@@ -744,7 +760,7 @@ $('chue').oninput=()=>{lastUser=Date.now();swatch($('chue').value);send('chue '+
 $('ohue').oninput=()=>{lastUser=Date.now();send('ohue '+$('ohue').value)};
 // "Dunas" and "Mariposa": button groups (one value each) and sliders
 function segOn(g,v){for(const b of g.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===String(v))}
-for(const[id,cmd]of[['dcolb','dcol'],['danib','dani'],['dtimb','dtim'],['ddotb','ddot'],['lforb','lfor'],['lcolb','lcol'],['ltimb','ltim'],['cestb','cest'],['ccolb','ccol'],['ctimb','ctim'],['gcolb','gcol'],['gcieb','gcie'],['kartb','kart'],['ktubb','ktub'],['krefb','kref'],['kvisb','kvis'],['kcanb','kcan'],['kgirb','kgir'],['ksenb','ksen'],['khorb','khor'],['kestb','kest']])for(const b of $(id).querySelectorAll('button'))b.onclick=()=>{lastUser=Date.now();segOn($(id),b.dataset.v);send(cmd+' '+b.dataset.v)};
+for(const[id,cmd]of[['dcolb','dcol'],['danib','dani'],['dtimb','dtim'],['ddotb','ddot'],['lforb','lfor'],['lcolb','lcol'],['ltimb','ltim'],['cestb','cest'],['ccolb','ccol'],['ctimb','ctim'],['gcolb','gcol'],['gcieb','gcie'],['kartb','kart'],['ktubb','ktub'],['krefb','kref'],['kvisb','kvis'],['kcanb','kcan'],['kgirb','kgir'],['ksenb','ksen'],['khorb','khor'],['kestb','kest'],['acolb','acol']])for(const b of $(id).querySelectorAll('button'))b.onclick=()=>{lastUser=Date.now();segOn($(id),b.dataset.v);send(cmd+' '+b.dataset.v)};
 bind('dbri','dbri',v=>v+' %');
 // "Mariposa": the trail in points
 const lestTxt=v=>(v*100).toLocaleString(LANG?'en':'es')+tr(' puntos',' points');
@@ -756,6 +772,8 @@ bind('cnum','cnum',cnumTxt);bind('ctur','ctur',cturTxt);bind('cbri','cbri',v=>v+
 const gcanTxt=v=>(v/10).toFixed(1).replace('.',LANG?'.':',')+'×';
 bind('gcan','gcan',gcanTxt);bind('gson','gson');
 const khueTxt=v=>v+'°';bind('khue','khue',khueTxt);bind('kgra','kgra');bind('ksec','ksec');bind('kpie','kpie');bind('kmin','kmin');
+// "Coloso": moving the hue chooses it (acol 8); the swatches are 0..7
+$('ahue').oninput=()=>{lastUser=Date.now();segOn($('acolb'),8);$('ahuev').textContent=khueTxt($('ahue').value);fill($('ahue'));send('ahue '+$('ahue').value);send('acol 8')};
 $('ohuereset').onclick=()=>{lastUser=Date.now();$('ohue').value=28;send('ohue 28')};
 $('chuereset').onclick=()=>{lastUser=Date.now();$('chue').value=146;swatch(146);send('chue 146')};
 function night(){lastUser=Date.now();$('nbrv').textContent=$('nbr').value+' %';fill($('nbr'));send(`night ${$('non').checked?1:0} ${$('nst').value} ${$('nen').value} ${$('nbr').value}`);vis()}
@@ -817,8 +835,8 @@ function show(s,relang){status=s;
   if(s.tap!==undefined){$('taprow').classList.remove('hide');if(document.activeElement!==$('tap'))$('tap').value=s.tap}
   for(const k of['wks','nst','nen','chue','ohue','ksec','kpie'])if(document.activeElement!==$(k)&&s[k]!==undefined)$(k).value=s[k];
   if(s.chue!==undefined)swatch($('chue').value);
-  for(const[k,id]of[['dcol','dcolb'],['dani','danib'],['dtim','dtimb'],['ddot','ddotb'],['lfor','lforb'],['lcol','lcolb'],['ltim','ltimb'],['cest','cestb'],['ccol','ccolb'],['ctim','ctimb'],['gcol','gcolb'],['gcie','gcieb'],['kart','kartb'],['ktub','ktubb'],['kref','krefb'],['kvis','kvisb'],['kcan','kcanb'],['kgir','kgirb'],['ksen','ksenb'],['khor','khorb'],['kest','kestb']])if(s[k]!==undefined)segOn($(id),s[k]);
-  for(const[k,f]of[['dbri',v=>v+' %'],['lest',lestTxt],['lbri',v=>v+' %'],['cnum',cnumTxt],['ctur',cturTxt],['cbri',v=>v+' %'],['gcan',gcanTxt],['khue',khueTxt]])if(s[k]!==undefined&&document.activeElement!==$(k)){$(k).value=s[k];$(k+'v').textContent=f(s[k]);fill($(k))}
+  for(const[k,id]of[['dcol','dcolb'],['dani','danib'],['dtim','dtimb'],['ddot','ddotb'],['lfor','lforb'],['lcol','lcolb'],['ltim','ltimb'],['cest','cestb'],['ccol','ccolb'],['ctim','ctimb'],['gcol','gcolb'],['gcie','gcieb'],['kart','kartb'],['ktub','ktubb'],['kref','krefb'],['kvis','kvisb'],['kcan','kcanb'],['kgir','kgirb'],['ksen','ksenb'],['khor','khorb'],['kest','kestb'],['acol','acolb']])if(s[k]!==undefined)segOn($(id),s[k]);
+  for(const[k,f]of[['dbri',v=>v+' %'],['lest',lestTxt],['lbri',v=>v+' %'],['cnum',cnumTxt],['ctur',cturTxt],['cbri',v=>v+' %'],['gcan',gcanTxt],['khue',khueTxt],['ahue',s.acol===8?khueTxt:()=>'']])if(s[k]!==undefined&&document.activeElement!==$(k)){$(k).value=s[k];$(k+'v').textContent=f(s[k]);fill($(k))}
   vis()}
  $('moderow').classList.toggle('hide',BOARD==='s3amoled');$('tomode').textContent=s.mode==='wifi'?'Pasar a Bluetooth':'Pasar a WiFi';
  $('modetxt').textContent=MODE_TXT[s.mode]||''}

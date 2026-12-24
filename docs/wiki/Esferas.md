@@ -226,7 +226,14 @@ En la app (*Esferas → Globos → Opciones*) se elige:
 
 <img src="https://raw.githubusercontent.com/wiki/CarlosNS/c6-fx-clock/images/fx14.png" alt="Esfera Coloso" width="205">
 
-*Número 14* — Un reloj de arena del tamaño de una torre, visto desde abajo entre dos columnas que se pierden en el cielo del desierto al atardecer; las nubes lo cruzan a media altura y una figura diminuta lo mira desde el suelo. La arena tarda una hora en caer: el montón de abajo son los minutos que han pasado. La hora, grabada en oro en la base. (Hasta la 3.0.0-beta.8 se llamaba *Arena* y era un reloj de arena de un minuto.)
+*Número 14* — El paso del tiempo, y lo pequeños que somos a su lado: un hombre, de espaldas y a contraluz, mira un reloj de arena tan grande que no cabe en la pantalla, medio enterrado en las dunas. Todo son granos de un solo color sobre el negro puro de la AMOLED.
+
+- **Cada hora:** la arena tarda 60 minutos en caer. Al completarse, una sombra enorme cruza la escena y, cuando vuelve la luz, el reloj está dado la vuelta.
+- **Cada minuto:** cae un golpe de arena y el polvo llega hasta el hombre y le levanta el abrigo. De vez en cuando se lleva la mano a la frente para mirar más arriba.
+
+Es interactiva: **pon el dedo en el hilo de arena** y se aparta, pero no se detiene.
+
+En la app (*Esferas → Coloso → Opciones*) se elige el **color de la arena**: oro, luna, cobalto, hielo, jade, rubí, rosa, violeta o cualquier otro tono.
 
 ### Engranajes
 
