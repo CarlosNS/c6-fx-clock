@@ -43,6 +43,9 @@
 #define NGRAIN 230
 #define NMOTE 46
 #define NPUFF 260
+// A fingertip hides some 90 pixels to each side: the sand opens wider, and from well above it
+#define PART_W 96
+#define PART_H 150
 #define NDOT (NGRAIN * 8 + 86 + NPUFF * 2 + NMOTE)  // the most dots a frame can draw
 
 extern const uint8_t coloso_z_start[] asm("_binary_coloso_z_start");
@@ -94,6 +97,7 @@ static int s_min;          // minute of the hour the still picture shows
 static int s_row;          // next row to make; H = done
 static int s_clock, s_digits;
 static float s_t, s_surge, s_turn, s_look, s_next;
+static float s_part, s_px, s_py;  // how open the sand is around the finger (0..1), and where
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float smooth(float a, float b, float v)
@@ -453,19 +457,23 @@ static pt_t axis(float h, float *scale)  // the point h metres up the middle of 
 
 static void draw_sand(float dt, float burst, float light, bool flow)
 {
-    const bool touch = g_app.touch;
-    const float fx = g_app.tx * (W / 1000.0f), fy = g_app.ty * (H / 1000.0f), land = CO_LAND[s_min] / 5.0f, top = CO_NECK + 1;
+    if (g_app.touch) s_px = g_app.tx * (W / 1000.0f), s_py = g_app.ty * (H / 1000.0f);
+    s_part = clampf(s_part + (g_app.touch ? dt : -dt) * 5, 0, 1);
+    const float open = PART_W * smooth(0, 1, s_part), land = CO_LAND[s_min] / 5.0f, top = CO_NECK + 1;
     float sc;
+    // The two streams leave from the neck and meet again where they land, however little room there is
+    const float y0 = axis(top, &sc).y, y1 = axis(land, &sc).y, room = minf(60, (y1 - y0) * .45f);
     for (int i = 0; flow && i < NGRAIN; i++) {
         grain_t *g = &s_grain[i];
         g->p += dt * (.42f + .1f * g->q);
         if (g->p > 1) g->p -= (int)g->p;
         pt_t q = axis(top - (top - land) * (g->p * g->p * .8f + g->p * .2f), &sc);
         q.x += g->o * (.35f + .5f * g->p) * (1 + 2.2f * burst) * sc;
-        if (touch && fabsf(q.y - fy) < 44) {  // it goes round the finger
-            float k = (q.y - fy) / 44, e = sqrtf(1 - k * k) * 26;
-            if (fabsf(q.x - fx) < e) q.x = fx + (g->o < 0 ? -1 : 1) * (e + 3 * g->q);
-        }
+        float k = (q.y - s_py) / PART_H, off = q.x - s_px;
+        float e = open * (1 - k * k) * smooth(0, room, q.y - y0) * smooth(0, room, y1 - q.y);
+        // It goes round the finger, by both sides if it is on the thread and by the near one if not: that
+        // also keeps the grains off the time
+        if (e > 0 && fabsf(off) < e) q.x = s_px + (off + 40 * g->o < 0 ? -1 : 1) * (e + 10 * g->q);
         float v = (.75f + .25f * g->q) * light;
         for (int k = 0, n = 2 + (int)(g->p * 5); k < n; k++) dot(q.x - k * (CO_ROLLS * .9f), q.y + k, v);
         if (burst > .2f) dot(q.x + 1, q.y, v);
@@ -508,6 +516,7 @@ void coloso_enter(void)
     s_t = 0;
     s_surge = s_turn = s_look = -99;
     s_next = 12;
+    s_part = 0;
     if (!load_maps()) return;
     fx_scratch_claim(SCRATCH_ID);
     memcpy(K->noise, s_maps + 4 * NPX, sizeof(K->noise));
